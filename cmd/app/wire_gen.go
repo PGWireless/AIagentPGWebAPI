@@ -30,8 +30,12 @@ func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(),
 	example := &v1.Example{
 		Handler: handler,
 	}
+	account := &v1.Account{
+		Handler: handler,
+	}
 	routerDefines := &application.RouterDefines{
-		E: example,
+		E:       example,
+		Account: account,
 	}
 	httpServerLogConfig := bootstrap.HTTPLog
 	httpServer, cleanup2 := server.NewHttpServer(http, logger, tracerProvider, routerDefines, httpServerLogConfig)

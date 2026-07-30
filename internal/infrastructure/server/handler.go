@@ -19,12 +19,15 @@ import (
 	klog "github.com/pinguo-icc/kratos-library/v2/log"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/render"
+	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
+	ucapi "github.com/pinguo-icc/usercenter-svc/api"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 )
 
 type Handler struct {
-	// 注入其他微服务客户端
+	UserCenterClient    ucapi.UserCenterClient
+	IAMMembershipClient iamapi.MembershipAdministrationServiceClient
 }
 
 func grpcConnection(grpcServer string, logger log.Logger, provider trace.TracerProvider) (*grpc.ClientConn, error) {
@@ -63,17 +66,24 @@ func grpcConnection(grpcServer string, logger log.Logger, provider trace.TracerP
 }
 
 func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerProvider) (h *Handler, cancel func(), err error) {
-	conn, err := grpcConnection("", logger, traceProvider)
+	userCenterConn, err := grpcConnection(c.UserCenterSvcAddr, logger, traceProvider)
 	if err != nil {
 		return
 	}
-	_ = conn
+	iamConn, err := grpcConnection(c.IAMSvcAddr, logger, traceProvider)
+	if err != nil {
+		userCenterConn.Close()
+		return
+	}
+
 	h = &Handler{
-		//Client:**api.New****Client(conn),
+		UserCenterClient:    ucapi.NewUserCenterClient(userCenterConn),
+		IAMMembershipClient: iamapi.NewMembershipAdministrationServiceClient(iamConn),
 	}
 
 	cancel = func() {
-		//conn.Close()
+		userCenterConn.Close()
+		iamConn.Close()
 	}
 
 	return

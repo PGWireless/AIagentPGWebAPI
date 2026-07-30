@@ -17,7 +17,8 @@ type Bootstrap struct {
 }
 
 type Params struct {
-	TemplateSvcAddr string
+	UserCenterSvcAddr string
+	IAMSvcAddr        string
 }
 
 func Load(env string) (*Bootstrap, error) {

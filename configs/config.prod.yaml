@@ -6,7 +6,8 @@ http:
   address: 0.0.0.0:8000
   timeout: 30s
 params:
-  TemplateSvcAddr: dns:///localhost:9000
+  userCenterSvcAddr: dns:///usercenter-svc.usercenter:9000
+  iamSvcAddr: dns:///smart-photo-studio-iam-svc.smart-photo-studio-iam-svc-namespace:9000
 trace:
   name: *appName
   env: *appEnv
