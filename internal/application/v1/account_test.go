@@ -3,11 +3,14 @@ package v1
 import (
 	"context"
 	"testing"
+	"time"
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
 	ucapi "github.com/pinguo-icc/usercenter-svc/api"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 )
@@ -33,6 +36,35 @@ type fakeUserCenterClient struct {
 	response *ucapi.UserWithToken
 	err      error
 	request  *ucapi.GetUserByMobileRequest
+}
+
+type fakeIAMAuthenticationClient struct {
+	response *iambridge.AuthenticateResponse
+	request  *iambridge.AuthenticateRequest
+}
+
+func (f *fakeIAMAuthenticationClient) Authenticate(
+	_ context.Context,
+	req *iambridge.AuthenticateRequest,
+	_ ...grpc.CallOption,
+) (*iambridge.AuthenticateResponse, error) {
+	f.request = req
+	return f.response, nil
+}
+
+type fakeIAMSessionClient struct {
+	iamapi.AuthenticationServiceClient
+	response *iamapi.SelectTenantResponse
+	request  *iamapi.SelectTenantRequest
+}
+
+func (f *fakeIAMSessionClient) SelectTenant(
+	_ context.Context,
+	req *iamapi.SelectTenantRequest,
+	_ ...grpc.CallOption,
+) (*iamapi.SelectTenantResponse, error) {
+	f.request = req
+	return f.response, nil
 }
 
 func (f *fakeUserCenterClient) GetUserByMobile(
@@ -144,6 +176,88 @@ func TestLoginTenant(t *testing.T) {
 	_, err = account.loginTenant(context.Background(), "user-1", "tenant-3")
 	if !kerr.IsForbidden(err) {
 		t.Fatalf("loginTenant() error = %v, want forbidden", err)
+	}
+}
+
+func TestBuildLoginContextAggregatesIAMAuthorization(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	authClient := &fakeIAMAuthenticationClient{
+		response: &iambridge.AuthenticateResponse{
+			AccessToken:          "iam-access-token",
+			AccessTokenExpiresAt: timestamppb.New(now.Add(15 * time.Minute)),
+			Principal: &iambridge.PrincipalSnapshot{
+				PrincipalId: "principal-1",
+				Type:        iamapi.PrincipalTypeUser,
+			},
+		},
+	}
+	sessionClient := &fakeIAMSessionClient{
+		response: &iamapi.SelectTenantResponse{
+			Selection: &iamapi.TenantSelection{
+				TenantId: "tenant-1",
+				Source:   "session",
+				ProofRef: "tenant-proof",
+			},
+			ExpiresAt: timestamppb.New(now.Add(5 * time.Minute)),
+		},
+	}
+	scope := &iamapi.OrganizationScope{
+		ScopeType: iamapi.ScopeTypeSelf,
+		ScopeIds:  []string{"principal-1"},
+	}
+	tenantAccessClient := &fakeTenantAccessClient{
+		resolved: &iamapi.ResolveTenantContextResponse{
+			Context: &iamapi.TrustedAccessContext{OrganizationScope: scope},
+		},
+	}
+	account := &Account{Handler: &server.Handler{
+		IAMAuthenticationClient: authClient,
+		IAMSessionClient:        sessionClient,
+		IAMTenantAccessClient:   tenantAccessClient,
+		IAMServiceToken:         "service-token",
+	}}
+	user := &ucapi.UserWithToken{
+		UserId:      "user-1",
+		Mobile:      "13800138000",
+		Token:       "usercenter-token",
+		TokenExpire: 3600,
+		TokenEnd:    now.Add(time.Hour).Unix(),
+	}
+
+	got, err := account.buildLoginContext(
+		context.Background(),
+		user,
+		&iamapi.LoginTenant{Id: "tenant-1", Name: "租户一"},
+		"device-1",
+	)
+	if err != nil {
+		t.Fatalf("buildLoginContext() error = %v", err)
+	}
+	if got.Authorization.AccessToken == "" {
+		t.Fatal("login authorization accessToken is empty")
+	}
+	credential, err := decodeAuthorizationCredential(got.Authorization.AccessToken)
+	if err != nil {
+		t.Fatalf("decodeAuthorizationCredential() error = %v", err)
+	}
+	if credential.IAMAccessToken != "iam-access-token" ||
+		credential.ActorChain.GetEffectivePrincipalId() != "principal-1" ||
+		credential.TenantSelection.GetTenantId() != "tenant-1" {
+		t.Fatalf("authorization credential = %#v", credential)
+	}
+	if got.User.GetToken() != "" || got.User.GetTokenEnd() != 0 {
+		t.Fatal("login context exposed the usercenter token")
+	}
+	if got.Permission.RequestedScope != scope {
+		t.Fatalf("requestedScope = %#v", got.Permission.RequestedScope)
+	}
+	if authClient.request.GetUserCenterToken().GetToken() != "usercenter-token" {
+		t.Fatal("IAM did not receive the usercenter token")
+	}
+	if sessionClient.request.GetSource() != "session" {
+		t.Fatalf("tenant selection source = %q", sessionClient.request.GetSource())
 	}
 }
 

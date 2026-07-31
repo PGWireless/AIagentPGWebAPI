@@ -2,22 +2,25 @@ package v1
 
 import (
 	"context"
+	"encoding/hex"
 	"strings"
 	"time"
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/google/uuid"
-	conversationapi "github.com/pinguo-icc/kratos-template-bff/api/conversation"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
+	conversationapi "github.com/pinguo-icc/smart-photo-studio-svc/api/conversation"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
 )
 
 const (
+	conversationsResource       = "conversations"
 	conversationRecordsResource = "conversationRecords"
+	listConversationAction      = "list"
 	sendConversationAction      = "send"
 
 	authorizationRequestMetadataKey  = "x-pg-authorization-request-bin"
@@ -29,29 +32,133 @@ type Conversation struct {
 	*server.Handler
 }
 
-// Routes 注册会话消息路由。
+// Routes 注册会话相关路由。
 func (c *Conversation) Routes(r *khttp.Router) {
 	conversations := r.Group("/conversations")
+	conversations.POST("/list", server.HandlerWithInput(c.ListConversations))
+	conversations.POST("/messages/history", server.HandlerWithInput(c.ListConversationRecords))
 	conversations.POST("/messages/send", server.HandlerWithInput(c.SendMessage))
-	// 保留需求中的历史拼写，便于存量调用方平滑迁移。
-	conversations.POST("/sendmssage", server.HandlerWithInput(c.SendMessage))
 }
 
-// SendMessageRequest 是 BFF 的发送消息请求，permission 由调用方显式传入。
+// ListConversationsRequest 是 BFF 的会话列表查询请求。
+type ListConversationsRequest struct {
+	Page     int32  `json:"page"`
+	PageSize int32  `json:"pageSize"`
+	Status   string `json:"status"`
+}
+
+// ListConversationRecordsRequest 是 BFF 的会话历史消息查询请求。
+type ListConversationRecordsRequest struct {
+	ConversationID string `json:"conversationId"`
+	BeforeSequence int64  `json:"beforeSequence"`
+	Limit          int32  `json:"limit"`
+}
+
+// SendMessageRequest 是 BFF 的发送消息请求，身份和权限从 Authorization 恢复。
 type SendMessageRequest struct {
 	ConversationID string                                           `json:"conversationId"`
 	Title          string                                           `json:"title"`
 	Content        *conversationapi.ConversationRecordContentEntity `json:"content"`
 	IdempotencyKey string                                           `json:"idempotencyKey"`
-	Permission     *SendMessagePermission                           `json:"permission"`
 }
 
-// SendMessagePermission 是 IAM 解析租户上下文和计算权限所需的参数。
-type SendMessagePermission struct {
-	ActorChain      *iamapi.ActorChain        `json:"actorChain"`
-	TenantSelection *iamapi.TenantSelection   `json:"tenantSelection"`
-	RequestedScope  *iamapi.OrganizationScope `json:"requestedScope"`
-	ApprovalGrantID string                    `json:"approvalGrantId"`
+type conversationRequestMetadata struct {
+	iamAccessToken  string
+	actorChain      *iamapi.ActorChain
+	tenantSelection *iamapi.TenantSelection
+	requestID       string
+	traceID         string
+}
+
+type studioAuthorization struct {
+	request       conversationRequestMetadata
+	resource      string
+	action        string
+	deniedMessage string
+}
+
+// ListConversations 完成 IAM 上下文解析、网关预鉴权，再查询会话列表。
+func (c *Conversation) ListConversations(
+	ctx Context,
+	req *ListConversationsRequest,
+) (any, error) {
+	requestMetadata, err := extractConversationRequestMetadata(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.listConversations(ctx, req, requestMetadata)
+}
+
+func (c *Conversation) listConversations(
+	ctx context.Context,
+	req *ListConversationsRequest,
+	requestMetadata conversationRequestMetadata,
+) (*conversationapi.ListConversationsResponse, error) {
+	if err := validateListConversationsRequest(req); err != nil {
+		return nil, err
+	}
+	studioContext, err := c.authorizedStudioContext(
+		ctx,
+		studioAuthorization{
+			request:       requestMetadata,
+			resource:      conversationsResource,
+			action:        listConversationAction,
+			deniedMessage: "无权查询会话列表",
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return c.StudioConversationClient.ListConversations(
+		studioContext,
+		&conversationapi.ListConversationsRequest{
+			Page:     req.Page,
+			PageSize: req.PageSize,
+			Status:   req.Status,
+		},
+	)
+}
+
+// ListConversationRecords 完成 IAM 上下文解析、网关预鉴权，再查询历史消息。
+func (c *Conversation) ListConversationRecords(
+	ctx Context,
+	req *ListConversationRecordsRequest,
+) (any, error) {
+	requestMetadata, err := extractConversationRequestMetadata(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.listConversationRecords(ctx, req, requestMetadata)
+}
+
+func (c *Conversation) listConversationRecords(
+	ctx context.Context,
+	req *ListConversationRecordsRequest,
+	requestMetadata conversationRequestMetadata,
+) (*conversationapi.ListConversationRecordsResponse, error) {
+	if err := validateListConversationRecordsRequest(req); err != nil {
+		return nil, err
+	}
+	studioContext, err := c.authorizedStudioContext(
+		ctx,
+		studioAuthorization{
+			request:       requestMetadata,
+			resource:      conversationRecordsResource,
+			action:        listConversationAction,
+			deniedMessage: "无权查询会话历史消息",
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return c.StudioConversationClient.ListConversationRecords(
+		studioContext,
+		&conversationapi.ListConversationRecordsRequest{
+			ConversationId: strings.TrimSpace(req.ConversationID),
+			BeforeSequence: req.BeforeSequence,
+			Limit:          req.Limit,
+		},
+	)
 }
 
 // SendMessage 完成 IAM 上下文解析、网关预鉴权，再调用资源服务。
@@ -59,27 +166,48 @@ func (c *Conversation) SendMessage(
 	ctx Context,
 	req *SendMessageRequest,
 ) (any, error) {
-	accessToken, err := bearerToken(ctx.Request().Header.Get("Authorization"))
+	requestMetadata, err := extractConversationRequestMetadata(ctx)
 	if err != nil {
 		return nil, err
 	}
-	requestID := strings.TrimSpace(ctx.Request().Header.Get("X-Request-Id"))
-	if requestID == "" {
-		requestID = uuid.NewString()
-	}
-	return c.sendMessage(ctx, req, accessToken, requestID, requestTraceID(ctx))
+	return c.sendMessage(ctx, req, requestMetadata)
 }
 
 func (c *Conversation) sendMessage(
 	ctx context.Context,
 	req *SendMessageRequest,
-	accessToken string,
-	requestID string,
-	traceID string,
+	requestMetadata conversationRequestMetadata,
 ) (*conversationapi.SendMessageResponse, error) {
 	if err := validateSendMessageRequest(req); err != nil {
 		return nil, err
 	}
+	studioContext, err := c.authorizedStudioContext(
+		ctx,
+		studioAuthorization{
+			request:       requestMetadata,
+			resource:      conversationRecordsResource,
+			action:        sendConversationAction,
+			deniedMessage: "无权发送会话消息",
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return c.StudioConversationClient.SendMessage(
+		studioContext,
+		&conversationapi.SendMessageRequest{
+			ConversationId: strings.TrimSpace(req.ConversationID),
+			Title:          req.Title,
+			Content:        req.Content,
+			IdempotencyKey: req.IdempotencyKey,
+		},
+	)
+}
+
+func (c *Conversation) authorizedStudioContext(
+	ctx context.Context,
+	authorization studioAuthorization,
+) (context.Context, error) {
 	if strings.TrimSpace(c.IAMServiceToken) == "" {
 		return nil, kerr.ServiceUnavailable(
 			"IAM_SERVICE_CREDENTIAL_UNAVAILABLE",
@@ -95,11 +223,11 @@ func (c *Conversation) sendMessage(
 	resolved, err := c.IAMTenantAccessClient.ResolveTenantContext(
 		iamContext,
 		&iamapi.ResolveTenantContextRequest{
-			ActorChain:  req.Permission.ActorChain,
-			Selection:   req.Permission.TenantSelection,
-			RequestId:   requestID,
-			TraceId:     traceID,
-			AccessToken: accessToken,
+			ActorChain:  authorization.request.actorChain,
+			Selection:   authorization.request.tenantSelection,
+			RequestId:   authorization.request.requestID,
+			TraceId:     authorization.request.traceID,
+			AccessToken: authorization.request.iamAccessToken,
 		},
 	)
 	if err != nil {
@@ -115,10 +243,9 @@ func (c *Conversation) sendMessage(
 	authorizeRequest := &iamapi.AuthorizeRequest{
 		Context: resolved.GetContext(),
 		Request: &iamapi.AuthorizationRequest{
-			Resource:        conversationRecordsResource,
-			Action:          sendConversationAction,
-			RequestedScope:  req.Permission.RequestedScope,
-			ApprovalGrantId: strings.TrimSpace(req.Permission.ApprovalGrantID),
+			Resource:       authorization.resource,
+			Action:         authorization.action,
+			RequestedScope: resolved.GetContext().GetOrganizationScope(),
 		},
 	}
 	authorizeResponse, err := c.IAMTenantAccessClient.Authorize(iamContext, authorizeRequest)
@@ -127,7 +254,7 @@ func (c *Conversation) sendMessage(
 	}
 	decision := authorizeResponse.GetDecision()
 	if !allowedAuthorizationDecision(decision, time.Now()) {
-		return nil, kerr.Forbidden("PERMISSION_DENIED", "无权发送会话消息")
+		return nil, kerr.Forbidden("PERMISSION_DENIED", authorization.deniedMessage)
 	}
 
 	authorizationRequestBytes, err := proto.Marshal(authorizeRequest)
@@ -138,22 +265,56 @@ func (c *Conversation) sendMessage(
 	if err != nil {
 		return nil, kerr.InternalServer("AUTHORIZATION_ENVELOPE_FAILED", "权限决策序列化失败")
 	}
-	studioContext := metadata.AppendToOutgoingContext(
+	return metadata.AppendToOutgoingContext(
 		ctx,
 		authorizationRequestMetadataKey,
 		string(authorizationRequestBytes),
 		authorizationDecisionMetadataKey,
 		string(authorizationDecisionBytes),
-	)
-	return c.StudioConversationClient.SendMessage(
-		studioContext,
-		&conversationapi.SendMessageRequest{
-			ConversationId: req.ConversationID,
-			Title:          req.Title,
-			Content:        req.Content,
-			IdempotencyKey: req.IdempotencyKey,
-		},
-	)
+	), nil
+}
+
+func validateListConversationsRequest(req *ListConversationsRequest) error {
+	switch {
+	case req == nil:
+		return kerr.BadRequest("REQUEST_REQUIRED", "请求不能为空")
+	case req.Page < 0:
+		return kerr.BadRequest("INVALID_PAGE", "page 不能小于 0")
+	case req.PageSize < 0 || req.PageSize > 100:
+		return kerr.BadRequest("INVALID_PAGE_SIZE", "pageSize 必须在 0 到 100 之间")
+	case req.Status != "" &&
+		req.Status != conversationapi.ConversationStatusUnspecified &&
+		req.Status != conversationapi.ConversationStatusActive &&
+		req.Status != conversationapi.ConversationStatusArchived:
+		return kerr.BadRequest("INVALID_STATUS", "status 无效")
+	default:
+		return nil
+	}
+}
+
+func validateListConversationRecordsRequest(req *ListConversationRecordsRequest) error {
+	switch {
+	case req == nil:
+		return kerr.BadRequest("REQUEST_REQUIRED", "请求不能为空")
+	case strings.TrimSpace(req.ConversationID) == "":
+		return kerr.BadRequest("CONVERSATION_ID_REQUIRED", "conversationId 不能为空")
+	case !validConversationID(strings.TrimSpace(req.ConversationID)):
+		return kerr.BadRequest("INVALID_CONVERSATION_ID", "conversationId 无效")
+	case req.BeforeSequence < 0:
+		return kerr.BadRequest("INVALID_BEFORE_SEQUENCE", "beforeSequence 不能小于 0")
+	case req.Limit < 0 || req.Limit > 100:
+		return kerr.BadRequest("INVALID_LIMIT", "limit 必须在 0 到 100 之间")
+	default:
+		return nil
+	}
+}
+
+func validConversationID(conversationID string) bool {
+	if len(conversationID) != 24 {
+		return false
+	}
+	_, err := hex.DecodeString(conversationID)
+	return err == nil
 }
 
 func validateSendMessageRequest(req *SendMessageRequest) error {
@@ -162,26 +323,36 @@ func validateSendMessageRequest(req *SendMessageRequest) error {
 		return kerr.BadRequest("REQUEST_REQUIRED", "请求不能为空")
 	case req.Content == nil:
 		return kerr.BadRequest("CONTENT_REQUIRED", "content 不能为空")
+	case strings.TrimSpace(req.ConversationID) != "" &&
+		!validConversationID(strings.TrimSpace(req.ConversationID)):
+		return kerr.BadRequest("INVALID_CONVERSATION_ID", "conversationId 无效")
 	case strings.TrimSpace(req.IdempotencyKey) == "":
 		return kerr.BadRequest("IDEMPOTENCY_KEY_REQUIRED", "idempotencyKey 不能为空")
-	case req.Permission == nil:
-		return kerr.BadRequest("PERMISSION_REQUIRED", "permission 不能为空")
-	case req.Permission.ActorChain == nil:
-		return kerr.BadRequest("ACTOR_CHAIN_REQUIRED", "permission.actorChain 不能为空")
-	case strings.TrimSpace(req.Permission.ActorChain.GetInitiatorPrincipalId()) == "",
-		strings.TrimSpace(req.Permission.ActorChain.GetEffectivePrincipalId()) == "":
-		return kerr.BadRequest("INVALID_ACTOR_CHAIN", "permission.actorChain 主体不能为空")
-	case req.Permission.TenantSelection == nil:
-		return kerr.BadRequest("TENANT_SELECTION_REQUIRED", "permission.tenantSelection 不能为空")
-	case strings.TrimSpace(req.Permission.TenantSelection.GetTenantId()) == "":
-		return kerr.BadRequest("TENANT_ID_REQUIRED", "permission.tenantSelection.tenantId 不能为空")
-	case req.Permission.RequestedScope == nil:
-		return kerr.BadRequest("REQUESTED_SCOPE_REQUIRED", "permission.requestedScope 不能为空")
-	case !validOrganizationScope(req.Permission.RequestedScope):
-		return kerr.BadRequest("INVALID_REQUESTED_SCOPE", "permission.requestedScope 无效")
 	default:
 		return nil
 	}
+}
+
+func extractConversationRequestMetadata(ctx Context) (conversationRequestMetadata, error) {
+	token, err := bearerToken(ctx.Request().Header.Get("Authorization"))
+	if err != nil {
+		return conversationRequestMetadata{}, err
+	}
+	credential, err := decodeAuthorizationCredential(token)
+	if err != nil {
+		return conversationRequestMetadata{}, err
+	}
+	requestID := strings.TrimSpace(ctx.Request().Header.Get("X-Request-Id"))
+	if requestID == "" {
+		requestID = uuid.NewString()
+	}
+	return conversationRequestMetadata{
+		iamAccessToken:  credential.IAMAccessToken,
+		actorChain:      credential.ActorChain,
+		tenantSelection: credential.TenantSelection,
+		requestID:       requestID,
+		traceID:         requestTraceID(ctx),
+	}, nil
 }
 
 func bearerToken(header string) (string, error) {

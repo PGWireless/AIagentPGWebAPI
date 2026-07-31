@@ -11,7 +11,8 @@ require (
 	github.com/gorilla/mux v1.8.0
 	github.com/pinguo-icc/go-base/v2 v2.13.5
 	github.com/pinguo-icc/kratos-library/v2 v2.6.12
-	github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260730085134-dd6ef0aa8f63
+	github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260731065404-429e5cd19e73
+	github.com/pinguo-icc/smart-photo-studio-svc v0.0.0-20260731031609-1a9151597cb5
 	github.com/pinguo-icc/usercenter-svc v1.79.2
 	github.com/stretchr/testify v1.10.0
 	go.opentelemetry.io/otel v1.23.0

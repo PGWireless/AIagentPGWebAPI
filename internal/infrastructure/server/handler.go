@@ -18,10 +18,11 @@ import (
 	"github.com/pinguo-icc/go-base/v2/iuser"
 	kierr "github.com/pinguo-icc/kratos-library/v2/ierr"
 	klog "github.com/pinguo-icc/kratos-library/v2/log"
-	conversationapi "github.com/pinguo-icc/kratos-template-bff/api/conversation"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/render"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
+	conversationapi "github.com/pinguo-icc/smart-photo-studio-svc/api/conversation"
 	ucapi "github.com/pinguo-icc/usercenter-svc/api"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
@@ -30,6 +31,8 @@ import (
 type Handler struct {
 	UserCenterClient         ucapi.UserCenterClient
 	IAMMembershipClient      iamapi.MembershipAdministrationServiceClient
+	IAMAuthenticationClient  iambridge.AuthenticationClient
+	IAMSessionClient         iamapi.AuthenticationServiceClient
 	IAMTenantAccessClient    iamapi.TenantIdentityAccessServiceClient
 	StudioConversationClient conversationapi.ConversationServiceClient
 	IAMServiceToken          string
@@ -103,6 +106,8 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 	h = &Handler{
 		UserCenterClient:         ucapi.NewUserCenterClient(userCenterConn),
 		IAMMembershipClient:      iamapi.NewMembershipAdministrationServiceClient(iamConn),
+		IAMAuthenticationClient:  iambridge.NewAuthenticationClient(iamConn),
+		IAMSessionClient:         iamapi.NewAuthenticationServiceClient(iamConn),
 		IAMTenantAccessClient:    iamapi.NewTenantIdentityAccessServiceClient(iamConn),
 		StudioConversationClient: conversationapi.NewConversationServiceClient(studioConn),
 		IAMServiceToken:          c.IAMServiceToken,

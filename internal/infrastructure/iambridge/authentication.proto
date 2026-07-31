@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package iambridge.v1;
+
+option go_package = "github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge;iambridge";
+
+import "google/protobuf/timestamp.proto";
+
+// 该协议仅描述 BFF 与新版 IAM 之间的 usercenter Token 换会话线格式。
+message UserCenterTokenCredential {
+  string subject = 1;
+  string token = 2;
+}
+
+message AuthenticateRequest {
+  oneof credential {
+    UserCenterTokenCredential userCenterToken = 6;
+  }
+  string clientFingerprint = 5;
+}
+
+message PrincipalSnapshot {
+  string principalId = 1;
+  string type = 2;
+  int32 credentialVersion = 3;
+  google.protobuf.Timestamp authenticatedAt = 4;
+}
+
+message AuthenticateResponse {
+  string accessToken = 1;
+  google.protobuf.Timestamp accessTokenExpiresAt = 2;
+  string refreshToken = 3;
+  google.protobuf.Timestamp refreshTokenExpiresAt = 4;
+  string sessionId = 5;
+  PrincipalSnapshot principal = 6;
+}

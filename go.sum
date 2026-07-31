@@ -192,6 +192,12 @@ github.com/pinguo-icc/kratos-library/v2 v2.6.12 h1:NUsloDDZNC6kwCw+CuFqTsFKKZx/H
 github.com/pinguo-icc/kratos-library/v2 v2.6.12/go.mod h1:WtEE16oycGzqMPgZpJ60bOCn3ahRQ6kPHdJp7Nw3Q9U=
 github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260730085134-dd6ef0aa8f63 h1:CGtSWoQ5TJvnhhER1G1vwQjLM/OFo72K4BAqe/6+5jw=
 github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260730085134-dd6ef0aa8f63/go.mod h1:9azVWxj6Cgj69fDkRYdHLBwGX4Y4vP1Mu727b4D+j/Y=
+github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260731065404-429e5cd19e73 h1:vYd6q324jvVZ9xS21rRQOPM4zX7tCZjqbOZrYMHKw1s=
+github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260731065404-429e5cd19e73/go.mod h1:9azVWxj6Cgj69fDkRYdHLBwGX4Y4vP1Mu727b4D+j/Y=
+github.com/pinguo-icc/smart-photo-studio-svc v0.0.0-20260731031238-218c5f7ccaf3 h1:Tc4XpI5qw1xgianakuGWkh2gzw9UMsoauW0w81D+ivQ=
+github.com/pinguo-icc/smart-photo-studio-svc v0.0.0-20260731031238-218c5f7ccaf3/go.mod h1:2D8nl/u5LsEzTSBB89MqS9/dFqEOODyhNVYFTHm2YiM=
+github.com/pinguo-icc/smart-photo-studio-svc v0.0.0-20260731031609-1a9151597cb5 h1:n+3uVwNZiOOdiS1sZ4i48AxENHXpOcWulCRGFBnpFVk=
+github.com/pinguo-icc/smart-photo-studio-svc v0.0.0-20260731031609-1a9151597cb5/go.mod h1:WnBIdP0cLHRN1BM5LoeNY/reqboKSA0rMRStdBuLRe4=
 github.com/pinguo-icc/usercenter-svc v1.79.2 h1:IwT43SJWWOXc+ndht6u1Y8pc5mIehzYX7pkJNnL2o8I=
 github.com/pinguo-icc/usercenter-svc v1.79.2/go.mod h1:f+Rcdj0GqIVLDOd0QM/Fi65wuxBizaX1WlcYn2X9lQk=
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=

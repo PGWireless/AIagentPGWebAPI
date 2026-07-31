@@ -6,9 +6,9 @@ import (
 	"time"
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
-	conversationapi "github.com/pinguo-icc/kratos-template-bff/api/conversation"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
+	conversationapi "github.com/pinguo-icc/smart-photo-studio-svc/api/conversation"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -45,9 +45,39 @@ func (f *fakeTenantAccessClient) Authorize(
 
 type fakeStudioConversationClient struct {
 	conversationapi.ConversationServiceClient
-	request  *conversationapi.SendMessageRequest
-	metadata metadata.MD
-	calls    int
+	request               *conversationapi.SendMessageRequest
+	listRequest           *conversationapi.ListConversationsRequest
+	listRecordsRequest    *conversationapi.ListConversationRecordsRequest
+	metadata              metadata.MD
+	calls                 int
+	listCalls             int
+	listConversationCalls int
+}
+
+func (f *fakeStudioConversationClient) ListConversations(
+	ctx context.Context,
+	request *conversationapi.ListConversationsRequest,
+	_ ...grpc.CallOption,
+) (*conversationapi.ListConversationsResponse, error) {
+	f.listCalls++
+	f.listRequest = request
+	f.metadata, _ = metadata.FromOutgoingContext(ctx)
+	return &conversationapi.ListConversationsResponse{
+		Items: []*conversationapi.ConversationEntity{{Id: "conversation-1"}},
+	}, nil
+}
+
+func (f *fakeStudioConversationClient) ListConversationRecords(
+	ctx context.Context,
+	request *conversationapi.ListConversationRecordsRequest,
+	_ ...grpc.CallOption,
+) (*conversationapi.ListConversationRecordsResponse, error) {
+	f.listConversationCalls++
+	f.listRecordsRequest = request
+	f.metadata, _ = metadata.FromOutgoingContext(ctx)
+	return &conversationapi.ListConversationRecordsResponse{
+		Items: []*conversationapi.ConversationRecordEntity{{Id: "record-1"}},
+	}, nil
 }
 
 func (f *fakeStudioConversationClient) SendMessage(
@@ -62,6 +92,110 @@ func (f *fakeStudioConversationClient) SendMessage(
 		Conversation: &conversationapi.ConversationEntity{Id: "conversation-1"},
 		Record:       &conversationapi.ConversationRecordEntity{Id: "record-1"},
 	}, nil
+}
+
+func TestListConversationsCallsStudioServiceWithListPermission(t *testing.T) {
+	app, iamClient, studioClient := authorizedConversation(t)
+
+	response, err := app.listConversations(
+		context.Background(),
+		&ListConversationsRequest{
+			Page:     2,
+			PageSize: 30,
+			Status:   conversationapi.ConversationStatusArchived,
+		},
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+			traceID:         "trace-1",
+		},
+	)
+
+	require.NoError(t, err)
+	assert.Equal(t, "conversation-1", response.GetItems()[0].GetId())
+	require.Equal(t, 1, studioClient.listCalls)
+	assert.Equal(t, int32(2), studioClient.listRequest.GetPage())
+	assert.Equal(t, int32(30), studioClient.listRequest.GetPageSize())
+	assert.Equal(t, conversationapi.ConversationStatusArchived, studioClient.listRequest.GetStatus())
+	assert.Equal(t, conversationsResource, iamClient.authorizeRequest.GetRequest().GetResource())
+	assert.Equal(t, listConversationAction, iamClient.authorizeRequest.GetRequest().GetAction())
+	assertAuthorizationMetadata(t, studioClient.metadata, conversationsResource, listConversationAction)
+}
+
+func TestListConversationRecordsCallsStudioServiceWithListPermission(t *testing.T) {
+	app, iamClient, studioClient := authorizedConversation(t)
+
+	response, err := app.listConversationRecords(
+		context.Background(),
+		&ListConversationRecordsRequest{
+			ConversationID: "507f1f77bcf86cd799439011",
+			BeforeSequence: 100,
+			Limit:          25,
+		},
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+			traceID:         "trace-1",
+		},
+	)
+
+	require.NoError(t, err)
+	assert.Equal(t, "record-1", response.GetItems()[0].GetId())
+	require.Equal(t, 1, studioClient.listConversationCalls)
+	assert.Equal(t, "507f1f77bcf86cd799439011", studioClient.listRecordsRequest.GetConversationId())
+	assert.Equal(t, int64(100), studioClient.listRecordsRequest.GetBeforeSequence())
+	assert.Equal(t, int32(25), studioClient.listRecordsRequest.GetLimit())
+	assert.Equal(t, conversationRecordsResource, iamClient.authorizeRequest.GetRequest().GetResource())
+	assert.Equal(t, listConversationAction, iamClient.authorizeRequest.GetRequest().GetAction())
+	assertAuthorizationMetadata(
+		t,
+		studioClient.metadata,
+		conversationRecordsResource,
+		listConversationAction,
+	)
+}
+
+func TestConversationListRequestValidation(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+	}{
+		{
+			name: "invalid status",
+			err: validateListConversationsRequest(&ListConversationsRequest{
+				Status: "deleted",
+			}),
+		},
+		{
+			name: "page size exceeds limit",
+			err: validateListConversationsRequest(&ListConversationsRequest{
+				PageSize: 101,
+			}),
+		},
+		{
+			name: "invalid conversation id",
+			err: validateListConversationRecordsRequest(&ListConversationRecordsRequest{
+				ConversationID: "invalid",
+			}),
+		},
+		{
+			name: "negative cursor",
+			err: validateListConversationRecordsRequest(&ListConversationRecordsRequest{
+				ConversationID: "507f1f77bcf86cd799439011",
+				BeforeSequence: -1,
+			}),
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.True(t, kerr.IsBadRequest(test.err))
+		})
+	}
 }
 
 func TestSendMessagePassesTrustedPermissionEnvelope(t *testing.T) {
@@ -112,25 +246,18 @@ func TestSendMessagePassesTrustedPermissionEnvelope(t *testing.T) {
 			Text:        "你好",
 		},
 		IdempotencyKey: "message-1",
-		Permission: &SendMessagePermission{
-			ActorChain: &iamapi.ActorChain{
-				InitiatorPrincipalId: "principal-1",
-				EffectivePrincipalId: "principal-1",
-			},
-			TenantSelection: &iamapi.TenantSelection{TenantId: "tenant-1"},
-			RequestedScope: &iamapi.OrganizationScope{
-				ScopeType: iamapi.ScopeTypeSelf,
-				ScopeIds:  []string{"principal-1"},
-			},
-		},
 	}
 
 	response, err := app.sendMessage(
 		context.Background(),
 		request,
-		"user-access-token",
-		"request-1",
-		"trace-1",
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+			traceID:         "trace-1",
+		},
 	)
 
 	require.NoError(t, err)
@@ -178,21 +305,13 @@ func TestSendMessageRejectsDeniedGatewayDecision(t *testing.T) {
 		&SendMessageRequest{
 			Content:        &conversationapi.ConversationRecordContentEntity{Text: "你好"},
 			IdempotencyKey: "message-1",
-			Permission: &SendMessagePermission{
-				ActorChain: &iamapi.ActorChain{
-					InitiatorPrincipalId: "principal-1",
-					EffectivePrincipalId: "principal-1",
-				},
-				TenantSelection: &iamapi.TenantSelection{TenantId: "tenant-1"},
-				RequestedScope: &iamapi.OrganizationScope{
-					ScopeType: iamapi.ScopeTypeSelf,
-					ScopeIds:  []string{"principal-1"},
-				},
-			},
 		},
-		"user-access-token",
-		"request-1",
-		"",
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+		},
 	)
 
 	assert.True(t, kerr.IsForbidden(err))
@@ -206,4 +325,86 @@ func TestBearerToken(t *testing.T) {
 
 	_, err = bearerToken("user-token")
 	assert.True(t, kerr.IsUnauthorized(err))
+}
+
+func authorizedConversation(
+	t *testing.T,
+) (*Conversation, *fakeTenantAccessClient, *fakeStudioConversationClient) {
+	t.Helper()
+	now := time.Now()
+	trustedContext := &iamapi.TrustedAccessContext{
+		TenantContext: &iamapi.TenantContext{
+			TenantId:  "tenant-1",
+			RequestId: "request-1",
+			IssuedAt:  timestamppb.New(now.Add(-time.Minute)),
+			ExpiresAt: timestamppb.New(now.Add(time.Hour)),
+		},
+		Principal: &iamapi.PrincipalSnapshot{
+			PrincipalId:     "principal-1",
+			Type:            iamapi.PrincipalTypeUser,
+			AuthenticatedAt: timestamppb.New(now.Add(-time.Minute)),
+		},
+		ActorChain: validActorChain(),
+		OrganizationScope: &iamapi.OrganizationScope{
+			ScopeType: iamapi.ScopeTypeSelf,
+			ScopeIds:  []string{"principal-1"},
+		},
+		Proof: "signed-proof",
+	}
+	decision := &iamapi.AuthorizationDecision{
+		Result: iamapi.AccessEffectAllowed,
+		EffectiveScope: &iamapi.OrganizationScope{
+			ScopeType: iamapi.ScopeTypeSelf,
+			ScopeIds:  []string{"principal-1"},
+		},
+		ExpiresAt: timestamppb.New(now.Add(time.Minute)),
+	}
+	iamClient := &fakeTenantAccessClient{
+		resolved:   &iamapi.ResolveTenantContextResponse{Context: trustedContext},
+		authorized: &iamapi.AuthorizeResponse{Decision: decision},
+	}
+	studioClient := &fakeStudioConversationClient{}
+	app := &Conversation{Handler: &server.Handler{
+		IAMTenantAccessClient:    iamClient,
+		StudioConversationClient: studioClient,
+		IAMServiceToken:          "workload-token",
+	}}
+	return app, iamClient, studioClient
+}
+
+func validActorChain() *iamapi.ActorChain {
+	return &iamapi.ActorChain{
+		InitiatorPrincipalId: "principal-1",
+		EffectivePrincipalId: "principal-1",
+	}
+}
+
+func validTenantSelection() *iamapi.TenantSelection {
+	return &iamapi.TenantSelection{
+		TenantId: "tenant-1",
+		Source:   "session",
+		ProofRef: "tenant-proof",
+	}
+}
+
+func assertAuthorizationMetadata(
+	t *testing.T,
+	outgoingMetadata metadata.MD,
+	resource string,
+	action string,
+) {
+	t.Helper()
+	requestValues := outgoingMetadata.Get(authorizationRequestMetadataKey)
+	decisionValues := outgoingMetadata.Get(authorizationDecisionMetadataKey)
+	require.Len(t, requestValues, 1)
+	require.Len(t, decisionValues, 1)
+
+	forwardedRequest := new(iamapi.AuthorizeRequest)
+	require.NoError(t, proto.Unmarshal([]byte(requestValues[0]), forwardedRequest))
+	assert.Equal(t, resource, forwardedRequest.GetRequest().GetResource())
+	assert.Equal(t, action, forwardedRequest.GetRequest().GetAction())
+
+	forwardedDecision := new(iamapi.AuthorizationDecision)
+	require.NoError(t, proto.Unmarshal([]byte(decisionValues[0]), forwardedDecision))
+	assert.Equal(t, iamapi.AccessEffectAllowed, forwardedDecision.GetResult())
 }

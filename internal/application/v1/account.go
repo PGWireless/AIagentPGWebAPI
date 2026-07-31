@@ -2,14 +2,20 @@ package v1
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"strconv"
 	"strings"
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/pinguo-icc/go-base/v2/ipfilter"
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
 	ucapi "github.com/pinguo-icc/usercenter-svc/api"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 )
@@ -118,13 +124,34 @@ type LoginByMobileVerifyCodeRequest struct {
 	TenantID   string `json:"tenantID"`
 }
 
-// LoginByMobileVerifyCodeResponse 返回 usercenter 登录信息和已选租户。
-type LoginByMobileVerifyCodeResponse struct {
-	User   *ucapi.UserWithToken `json:"user"`
-	Tenant *iamapi.LoginTenant  `json:"tenant"`
+// LoginAuthorization 是前端后续请求唯一需要保存和发送的认证信息。
+type LoginAuthorization struct {
+	TokenType   string                 `json:"tokenType"`
+	AccessToken string                 `json:"accessToken"`
+	ExpiresAt   *timestamppb.Timestamp `json:"expiresAt"`
 }
 
-// LoginByMobileVerifyCode 校验短信验证码，并确认用户可登录指定租户。
+// LoginPermission 返回 IAM 已确认的当前主体、租户和组织范围。
+type LoginPermission struct {
+	ActorChain      *iamapi.ActorChain        `json:"actorChain"`
+	TenantSelection *iamapi.TenantSelection   `json:"tenantSelection"`
+	RequestedScope  *iamapi.OrganizationScope `json:"requestedScope"`
+}
+
+// LoginContext 聚合一次登录所需的用户、租户、认证和权限上下文。
+type LoginContext struct {
+	User          *ucapi.UserWithToken `json:"user"`
+	Tenant        *iamapi.LoginTenant  `json:"tenant"`
+	Authorization *LoginAuthorization  `json:"authorization"`
+	Permission    *LoginPermission     `json:"permission"`
+}
+
+// LoginByMobileVerifyCodeResponse 以单一 loginContext 返回完整登录结果。
+type LoginByMobileVerifyCodeResponse struct {
+	LoginContext *LoginContext `json:"loginContext"`
+}
+
+// LoginByMobileVerifyCode 校验短信验证码，并建立已绑定租户的 IAM 登录上下文。
 func (a *Account) LoginByMobileVerifyCode(
 	ctx Context,
 	req *LoginByMobileVerifyCodeRequest,
@@ -153,10 +180,152 @@ func (a *Account) LoginByMobileVerifyCode(
 	if err != nil {
 		return nil, err
 	}
+	loginContext, err := a.buildLoginContext(
+		ctx,
+		user,
+		tenant,
+		loginClientFingerprint(ctx),
+	)
+	if err != nil {
+		return nil, err
+	}
 	return &LoginByMobileVerifyCodeResponse{
-		User:   user,
-		Tenant: tenant,
+		LoginContext: loginContext,
 	}, nil
+}
+
+func (a *Account) buildLoginContext(
+	ctx context.Context,
+	user *ucapi.UserWithToken,
+	tenant *iamapi.LoginTenant,
+	clientFingerprint string,
+) (*LoginContext, error) {
+	if strings.TrimSpace(a.IAMServiceToken) == "" {
+		return nil, kerr.ServiceUnavailable(
+			"IAM_SERVICE_CREDENTIAL_UNAVAILABLE",
+			"IAM 服务凭证未配置",
+		)
+	}
+	iamContext := metadata.AppendToOutgoingContext(
+		ctx,
+		"authorization",
+		"Bearer "+strings.TrimSpace(a.IAMServiceToken),
+	)
+	authenticated, err := a.IAMAuthenticationClient.Authenticate(
+		iamContext,
+		&iambridge.AuthenticateRequest{
+			Credential: &iambridge.AuthenticateRequest_UserCenterToken{
+				UserCenterToken: &iambridge.UserCenterTokenCredential{
+					Subject: user.GetUserId(),
+					Token:   user.GetToken(),
+				},
+			},
+			ClientFingerprint: clientFingerprint,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	principalID := strings.TrimSpace(authenticated.GetPrincipal().GetPrincipalId())
+	if principalID == "" {
+		return nil, kerr.Unauthorized("INVALID_IAM_PRINCIPAL", "IAM 登录主体无效")
+	}
+	selected, err := a.IAMSessionClient.SelectTenant(
+		iamContext,
+		&iamapi.SelectTenantRequest{
+			AccessToken: authenticated.GetAccessToken(),
+			TenantId:    tenant.GetId(),
+			Source:      "session",
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	actorChain := &iamapi.ActorChain{
+		InitiatorPrincipalId: principalID,
+		EffectivePrincipalId: principalID,
+	}
+	resolved, err := a.IAMTenantAccessClient.ResolveTenantContext(
+		iamContext,
+		&iamapi.ResolveTenantContextRequest{
+			AccessToken: authenticated.GetAccessToken(),
+			ActorChain:  actorChain,
+			Selection:   selected.GetSelection(),
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if resolved.GetContext() == nil || resolved.GetContext().GetOrganizationScope() == nil {
+		return nil, kerr.Unauthorized(
+			"TRUSTED_ACCESS_CONTEXT_ABSENT",
+			"IAM 未返回可信访问上下文",
+		)
+	}
+	accessToken, err := encodeAuthorizationCredential(authorizationCredential{
+		IAMAccessToken:  authenticated.GetAccessToken(),
+		ActorChain:      actorChain,
+		TenantSelection: selected.GetSelection(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &LoginContext{
+		User:   sanitizedLoginUser(user),
+		Tenant: tenant,
+		Authorization: &LoginAuthorization{
+			TokenType:   "Bearer",
+			AccessToken: accessToken,
+			ExpiresAt: earliestTimestamp(
+				authenticated.GetAccessTokenExpiresAt(),
+				selected.GetExpiresAt(),
+			),
+		},
+		Permission: &LoginPermission{
+			ActorChain:      actorChain,
+			TenantSelection: selected.GetSelection(),
+			RequestedScope:  resolved.GetContext().GetOrganizationScope(),
+		},
+	}, nil
+}
+
+func sanitizedLoginUser(user *ucapi.UserWithToken) *ucapi.UserWithToken {
+	if user == nil {
+		return nil
+	}
+	safe := proto.Clone(user).(*ucapi.UserWithToken)
+	safe.Token = ""
+	safe.TokenExpire = 0
+	safe.TokenEnd = 0
+	for _, third := range safe.Third {
+		if third != nil {
+			third.AccessToken = ""
+		}
+	}
+	return safe
+}
+
+func loginClientFingerprint(ctx Context) string {
+	if value := strings.TrimSpace(ctx.Request().Header.Get("X-Client-Fingerprint")); value != "" {
+		return value
+	}
+	sum := sha256.Sum256([]byte(
+		ctx.Request().UserAgent() + "\x00" + ipfilter.GetIPAddress(ctx.Request()),
+	))
+	return hex.EncodeToString(sum[:])
+}
+
+func earliestTimestamp(
+	left *timestamppb.Timestamp,
+	right *timestamppb.Timestamp,
+) *timestamppb.Timestamp {
+	if left == nil {
+		return right
+	}
+	if right == nil || left.AsTime().Before(right.AsTime()) {
+		return left
+	}
+	return right
 }
 
 func (r *LoginByMobileVerifyCodeRequest) validate() error {
