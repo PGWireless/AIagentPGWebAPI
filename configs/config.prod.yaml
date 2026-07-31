@@ -8,6 +8,8 @@ http:
 params:
   userCenterSvcAddr: dns:///usercenter-svc.usercenter:9000
   iamSvcAddr: dns:///smart-photo-studio-iam-svc.smart-photo-studio-iam-svc-namespace:9000
+  smartPhotoStudioSvcAddr: dns:///smart-photo-studio-svc.smart-photo-studio-svc-namespace:9000
+  iamServiceToken: ""
 trace:
   name: *appName
   env: *appEnv
@@ -23,3 +25,4 @@ httplog:
   notRequestBody: false
   notOpenHeaderKeys:
     - "pg-usertoken"
+    - "authorization"

@@ -3,10 +3,12 @@ app:
 params:
   userCenterSvcAddr: dns:///usercenter-svc.usercenter:9000
   iamSvcAddr: dns:///smart-photo-studio-iam-svc.smart-photo-studio-iam-svc-namespace:9000
+  smartPhotoStudioSvcAddr: dns:///smart-photo-studio-svc.smart-photo-studio-svc-namespace:9000
+  iamServiceToken: ""
 trace:
   jaeger:
     endpoint: http://10.0.5.176:14268/api/traces
   env: *appEnv
 httplog:
   notOpenHeaderKeys:
-    - ""
+    - "authorization"

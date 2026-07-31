@@ -17,8 +17,10 @@ type Bootstrap struct {
 }
 
 type Params struct {
-	UserCenterSvcAddr string
-	IAMSvcAddr        string
+	UserCenterSvcAddr       string
+	IAMSvcAddr              string
+	SmartPhotoStudioSvcAddr string
+	IAMServiceToken         string
 }
 
 func Load(env string) (*Bootstrap, error) {

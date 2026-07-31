@@ -16,8 +16,9 @@ func PathParam(ctx Context, name string) (val string, ok bool) {
 }
 
 type RouterDefines struct {
-	E       *v1app.Example
-	Account *v1app.Account
+	E            *v1app.Example
+	Account      *v1app.Account
+	Conversation *v1app.Conversation
 }
 
 func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
@@ -26,6 +27,7 @@ func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
 		{
 			rd.E.Routes(v1)
 			rd.Account.Routes(v1)
+			rd.Conversation.Routes(v1)
 		}
 	}
 }

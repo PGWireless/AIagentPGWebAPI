@@ -9,6 +9,7 @@ import (
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
 	"github.com/go-kratos/kratos/v2/log"
+	"github.com/go-kratos/kratos/v2/middleware"
 	"github.com/go-kratos/kratos/v2/middleware/tracing"
 	"github.com/go-kratos/kratos/v2/selector/wrr"
 	"github.com/go-kratos/kratos/v2/transport"
@@ -17,6 +18,7 @@ import (
 	"github.com/pinguo-icc/go-base/v2/iuser"
 	kierr "github.com/pinguo-icc/kratos-library/v2/ierr"
 	klog "github.com/pinguo-icc/kratos-library/v2/log"
+	conversationapi "github.com/pinguo-icc/kratos-template-bff/api/conversation"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/render"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
@@ -26,11 +28,19 @@ import (
 )
 
 type Handler struct {
-	UserCenterClient    ucapi.UserCenterClient
-	IAMMembershipClient iamapi.MembershipAdministrationServiceClient
+	UserCenterClient         ucapi.UserCenterClient
+	IAMMembershipClient      iamapi.MembershipAdministrationServiceClient
+	IAMTenantAccessClient    iamapi.TenantIdentityAccessServiceClient
+	StudioConversationClient conversationapi.ConversationServiceClient
+	IAMServiceToken          string
 }
 
-func grpcConnection(grpcServer string, logger log.Logger, provider trace.TracerProvider) (*grpc.ClientConn, error) {
+func grpcConnection(
+	grpcServer string,
+	logger log.Logger,
+	provider trace.TracerProvider,
+	logOptions ...klog.Option,
+) (*grpc.ClientConn, error) {
 	retryPolicy := `{
 		"LB":"` + wrr.Name + `",
 		"MethodConfig": [{
@@ -45,6 +55,11 @@ func grpcConnection(grpcServer string, logger log.Logger, provider trace.TracerP
 		}],
 		"HealthCheckConfig": {"ServiceName": "grpc.health.v1.Health"}
 		}`
+	middlewares := []middleware.Middleware{
+		tracing.Client(tracing.WithTracerProvider(provider)),
+		klog.ClientMiddleware(logger, logOptions...),
+		kierr.GRPCClientMiddleware(), // 顺序要求，需要先将 grpc 错误转换为自定义错误再记录日志。
+	}
 	clientOpts := []kgrpc.ClientOption{
 		kgrpc.WithEndpoint(grpcServer),
 		kgrpc.WithTimeout(time.Second * 30),
@@ -52,11 +67,7 @@ func grpcConnection(grpcServer string, logger log.Logger, provider trace.TracerP
 			grpc.WithDefaultServiceConfig(retryPolicy),
 			grpc.WithBackoffMaxDelay(time.Second),
 		),
-		kgrpc.WithMiddleware(
-			tracing.Client(tracing.WithTracerProvider(provider)),
-			klog.ClientMiddleware(logger),
-			kierr.GRPCClientMiddleware(), //顺序要求，需要先将grpc错误转换为自定义错误 在记录日志
-		),
+		kgrpc.WithMiddleware(middlewares...),
 	}
 	conn, err := kgrpc.DialInsecure(
 		context.TODO(),
@@ -70,20 +81,37 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 	if err != nil {
 		return
 	}
-	iamConn, err := grpcConnection(c.IAMSvcAddr, logger, traceProvider)
+	iamConn, err := grpcConnection(
+		c.IAMSvcAddr,
+		logger,
+		traceProvider,
+		klog.WithCustomExtractArgs(func(context.Context, interface{}) string {
+			return ""
+		}),
+	)
 	if err != nil {
 		userCenterConn.Close()
 		return
 	}
+	studioConn, err := grpcConnection(c.SmartPhotoStudioSvcAddr, logger, traceProvider)
+	if err != nil {
+		userCenterConn.Close()
+		iamConn.Close()
+		return
+	}
 
 	h = &Handler{
-		UserCenterClient:    ucapi.NewUserCenterClient(userCenterConn),
-		IAMMembershipClient: iamapi.NewMembershipAdministrationServiceClient(iamConn),
+		UserCenterClient:         ucapi.NewUserCenterClient(userCenterConn),
+		IAMMembershipClient:      iamapi.NewMembershipAdministrationServiceClient(iamConn),
+		IAMTenantAccessClient:    iamapi.NewTenantIdentityAccessServiceClient(iamConn),
+		StudioConversationClient: conversationapi.NewConversationServiceClient(studioConn),
+		IAMServiceToken:          c.IAMServiceToken,
 	}
 
 	cancel = func() {
 		userCenterConn.Close()
 		iamConn.Close()
+		studioConn.Close()
 	}
 
 	return
