@@ -10,6 +10,7 @@ import (
 	kerr "github.com/go-kratos/kratos/v2/errors"
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/pinguo-icc/go-base/v2/ipfilter"
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/cparam"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
 	ucapi "github.com/pinguo-icc/usercenter-svc/api"
@@ -52,7 +53,7 @@ func (a *Account) listLoginTenantsByMobile(
 		return nil, kerr.BadRequest("MOBILE_REQUIRED", "mobile 不能为空")
 	}
 
-	user, err := a.UserCenterClient.GetUserByMobile(ctx, &ucapi.GetUserByMobileRequest{
+	user, err := a.UserCenterClient.GetUserByMobile(cparam.GRPCCommonParams(ctx), &ucapi.GetUserByMobileRequest{
 		Mobile: mobile,
 		Cc:     defaultCountryCode,
 	})
@@ -79,7 +80,7 @@ func (a *Account) SendMobileVerifyCode(
 	if err != nil {
 		return nil, err
 	}
-	return a.UserCenterClient.SendVerifyCode(ctx, userCenterReq)
+	return a.UserCenterClient.SendVerifyCode(cparam.GRPCCommonParams(ctx), userCenterReq)
 }
 
 func (r *SendMobileVerifyCodeRequest) toUserCenterRequest() (*ucapi.SendVerifyCodeRequest, error) {
@@ -164,7 +165,7 @@ func (a *Account) LoginByMobileVerifyCode(
 	if err != nil {
 		return nil, err
 	}
-	user, err := a.UserCenterClient.MobileVerifyLogin(ctx, &ucapi.MobileVerifyLoginRequest{
+	user, err := a.UserCenterClient.MobileVerifyLogin(cparam.GRPCCommonParams(ctx), &ucapi.MobileVerifyLoginRequest{
 		Mobile:     strings.TrimSpace(req.Mobile),
 		Cc:         cc,
 		VerifyCode: strings.TrimSpace(req.VerifyCode),
@@ -200,19 +201,8 @@ func (a *Account) buildLoginContext(
 	tenant *iamapi.LoginTenant,
 	clientFingerprint string,
 ) (*LoginContext, error) {
-	if strings.TrimSpace(a.IAMServiceToken) == "" {
-		return nil, kerr.ServiceUnavailable(
-			"IAM_SERVICE_CREDENTIAL_UNAVAILABLE",
-			"IAM 服务凭证未配置",
-		)
-	}
-	iamContext := metadata.AppendToOutgoingContext(
-		ctx,
-		"authorization",
-		"Bearer "+strings.TrimSpace(a.IAMServiceToken),
-	)
 	authenticated, err := a.IAMAuthenticationClient.Authenticate(
-		iamContext,
+		ctx,
 		&iambridge.AuthenticateRequest{
 			Credential: &iambridge.AuthenticateRequest_UserCenterToken{
 				UserCenterToken: &iambridge.UserCenterTokenCredential{
@@ -230,8 +220,13 @@ func (a *Account) buildLoginContext(
 	if principalID == "" {
 		return nil, kerr.Unauthorized("INVALID_IAM_PRINCIPAL", "IAM 登录主体无效")
 	}
+	userIAMContext := metadata.AppendToOutgoingContext(
+		ctx,
+		"authorization",
+		"Bearer "+authenticated.GetAccessToken(),
+	)
 	selected, err := a.IAMSessionClient.SelectTenant(
-		iamContext,
+		userIAMContext,
 		&iamapi.SelectTenantRequest{
 			AccessToken: authenticated.GetAccessToken(),
 			TenantId:    tenant.GetId(),
@@ -245,8 +240,12 @@ func (a *Account) buildLoginContext(
 		InitiatorPrincipalId: principalID,
 		EffectivePrincipalId: principalID,
 	}
+	iamServiceContext, err := a.IAMServiceContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	resolved, err := a.IAMTenantAccessClient.ResolveTenantContext(
-		iamContext,
+		iamServiceContext,
 		&iamapi.ResolveTenantContextRequest{
 			AccessToken: authenticated.GetAccessToken(),
 			ActorChain:  actorChain,
@@ -365,7 +364,6 @@ func (a *Account) listLoginTenants(
 	if strings.TrimSpace(userID) == "" {
 		return nil, kerr.Unauthorized("INVALID_LOGIN_USER", "登录用户信息无效")
 	}
-
 	return a.IAMMembershipClient.ListLoginTenants(ctx, &iamapi.ListLoginTenantsRequest{
 		UserId: userID,
 	})

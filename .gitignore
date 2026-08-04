@@ -2,3 +2,4 @@
 .vscode
 bin/
 .codegraph
+configs/config.yb.yaml

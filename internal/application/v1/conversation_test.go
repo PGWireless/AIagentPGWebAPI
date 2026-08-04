@@ -23,14 +23,16 @@ type fakeTenantAccessClient struct {
 	authorized       *iamapi.AuthorizeResponse
 	resolveRequest   *iamapi.ResolveTenantContextRequest
 	authorizeRequest *iamapi.AuthorizeRequest
+	metadata         metadata.MD
 }
 
 func (f *fakeTenantAccessClient) ResolveTenantContext(
-	_ context.Context,
+	ctx context.Context,
 	request *iamapi.ResolveTenantContextRequest,
 	_ ...grpc.CallOption,
 ) (*iamapi.ResolveTenantContextResponse, error) {
 	f.resolveRequest = request
+	f.metadata, _ = metadata.FromOutgoingContext(ctx)
 	return f.resolved, nil
 }
 
@@ -238,7 +240,7 @@ func TestSendMessagePassesTrustedPermissionEnvelope(t *testing.T) {
 	app := &Conversation{Handler: &server.Handler{
 		IAMTenantAccessClient:    iamClient,
 		StudioConversationClient: studioClient,
-		IAMServiceToken:          "workload-token",
+		IAMServiceID:             "smart-photo-studio-bff",
 	}}
 	request := &SendMessageRequest{
 		Content: &conversationapi.ConversationRecordContentEntity{
@@ -264,6 +266,8 @@ func TestSendMessagePassesTrustedPermissionEnvelope(t *testing.T) {
 	assert.Equal(t, "conversation-1", response.GetConversation().GetId())
 	assert.Equal(t, "user-access-token", iamClient.resolveRequest.GetAccessToken())
 	assert.Equal(t, "request-1", iamClient.resolveRequest.GetRequestId())
+	assert.Equal(t, []string{"smart-photo-studio-bff"}, iamClient.metadata.Get("x-pg-service-id"))
+	assert.Empty(t, iamClient.metadata.Get("authorization"))
 	assert.Equal(t, conversationRecordsResource, iamClient.authorizeRequest.GetRequest().GetResource())
 	assert.Equal(t, sendConversationAction, iamClient.authorizeRequest.GetRequest().GetAction())
 	require.Equal(t, 1, studioClient.calls)
@@ -297,7 +301,7 @@ func TestSendMessageRejectsDeniedGatewayDecision(t *testing.T) {
 	app := &Conversation{Handler: &server.Handler{
 		IAMTenantAccessClient:    iamClient,
 		StudioConversationClient: studioClient,
-		IAMServiceToken:          "workload-token",
+		IAMServiceID:             "smart-photo-studio-bff",
 	}}
 
 	_, err := app.sendMessage(
@@ -367,7 +371,7 @@ func authorizedConversation(
 	app := &Conversation{Handler: &server.Handler{
 		IAMTenantAccessClient:    iamClient,
 		StudioConversationClient: studioClient,
-		IAMServiceToken:          "workload-token",
+		IAMServiceID:             "smart-photo-studio-bff",
 	}}
 	return app, iamClient, studioClient
 }

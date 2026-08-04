@@ -14,10 +14,21 @@ import (
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/gorilla/handlers"
 	"github.com/pinguo-icc/go-base/v2/ierr"
+	"github.com/pinguo-icc/go-base/v2/param"
 	klog "github.com/pinguo-icc/kratos-library/v2/log"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/render"
 	"go.opentelemetry.io/otel/trace"
+)
+
+const (
+	defaultAppID        = "smartPhotoStudio"
+	commonParamLanguage = "zh-hans"
+	commonParamPlatform = "iOS"
+	defaultAppVersion   = "1.0"
+	dataEnvProd         = "prod"
+	dataEnvQA           = "qa"
+	dataEnvDev          = "dev"
 )
 
 type Register interface {
@@ -26,6 +37,7 @@ type Register interface {
 
 // New new a bm server.
 func NewHttpServer(
+	app *conf.App,
 	config *conf.HTTP,
 	logger log.Logger,
 	provider trace.TracerProvider,
@@ -45,6 +57,8 @@ func NewHttpServer(
 		khttp.Filter(
 			cors(),
 			traceFilter(provider),
+			param.HTTPFilter(),
+			defaultCommonParam(app),
 		),
 	}
 
@@ -61,6 +75,46 @@ func NewHttpServer(
 	}
 
 	return svc, cancelFn
+}
+
+func defaultCommonParam(app *conf.App) khttp.FilterFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cp := param.FromContext(r.Context())
+			if cp == nil {
+				cp = &param.CommonParam{}
+				r = r.WithContext(param.Store(r.Context(), cp))
+			}
+
+			if cp.AppID == "" {
+				cp.AppID = defaultAppID
+			}
+			if scope := strings.TrimSpace(r.Header.Get("X-Pg-Scope")); scope != "" {
+				cp.AppID = scope
+			}
+			cp.DataEnv = commonParamDataEnv(app.Env)
+			cp.Language = commonParamLanguage
+			cp.Platform = commonParamPlatform
+			if cp.AppVersion == "" {
+				cp.AppVersion = defaultAppVersion
+			}
+			if cp.Region == "" {
+				cp.Region = app.Region
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func commonParamDataEnv(env string) string {
+	switch env {
+	case dataEnvProd:
+		return dataEnvProd
+	case dataEnvQA:
+		return dataEnvQA
+	default:
+		return dataEnvDev
+	}
 }
 
 func cors() khttp.FilterFunc {

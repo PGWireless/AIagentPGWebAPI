@@ -20,7 +20,7 @@ type Params struct {
 	UserCenterSvcAddr       string
 	IAMSvcAddr              string
 	SmartPhotoStudioSvcAddr string
-	IAMServiceToken         string
+	IAMServiceID            string
 }
 
 func Load(env string) (*Bootstrap, error) {

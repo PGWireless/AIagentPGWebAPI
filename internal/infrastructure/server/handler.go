@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 	"reflect"
-
+	"strings"
 	"time"
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
@@ -26,6 +26,7 @@ import (
 	ucapi "github.com/pinguo-icc/usercenter-svc/api"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 )
 
 type Handler struct {
@@ -35,7 +36,7 @@ type Handler struct {
 	IAMSessionClient         iamapi.AuthenticationServiceClient
 	IAMTenantAccessClient    iamapi.TenantIdentityAccessServiceClient
 	StudioConversationClient conversationapi.ConversationServiceClient
-	IAMServiceToken          string
+	IAMServiceID             string
 }
 
 func grpcConnection(
@@ -110,7 +111,7 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 		IAMSessionClient:         iamapi.NewAuthenticationServiceClient(iamConn),
 		IAMTenantAccessClient:    iamapi.NewTenantIdentityAccessServiceClient(iamConn),
 		StudioConversationClient: conversationapi.NewConversationServiceClient(studioConn),
-		IAMServiceToken:          c.IAMServiceToken,
+		IAMServiceID:             c.IAMServiceID,
 	}
 
 	cancel = func() {
@@ -120,6 +121,18 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 	}
 
 	return
+}
+
+// IAMServiceContext 为可信系统调用附加仅用于标识调用方的服务 ID。
+func (h *Handler) IAMServiceContext(ctx context.Context) (context.Context, error) {
+	serviceID := strings.TrimSpace(h.IAMServiceID)
+	if serviceID == "" {
+		return nil, kerr.ServiceUnavailable(
+			"IAM_SERVICE_ID_UNAVAILABLE",
+			"IAM 服务标识未配置",
+		)
+	}
+	return metadata.AppendToOutgoingContext(ctx, "x-pg-service-id", serviceID), nil
 }
 
 func HandlerFunc(handler interface{}) khttp.HandlerFunc {

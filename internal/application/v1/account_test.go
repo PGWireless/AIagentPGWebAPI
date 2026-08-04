@@ -10,6 +10,7 @@ import (
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
 	ucapi "github.com/pinguo-icc/usercenter-svc/api"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
@@ -20,14 +21,16 @@ type fakeIAMMembershipClient struct {
 	response *iamapi.ListLoginTenantsResponse
 	err      error
 	request  *iamapi.ListLoginTenantsRequest
+	metadata metadata.MD
 }
 
 func (f *fakeIAMMembershipClient) ListLoginTenants(
-	_ context.Context,
+	ctx context.Context,
 	req *iamapi.ListLoginTenantsRequest,
 	_ ...grpc.CallOption,
 ) (*iamapi.ListLoginTenantsResponse, error) {
 	f.request = req
+	f.metadata, _ = metadata.FromOutgoingContext(ctx)
 	return f.response, f.err
 }
 
@@ -41,14 +44,16 @@ type fakeUserCenterClient struct {
 type fakeIAMAuthenticationClient struct {
 	response *iambridge.AuthenticateResponse
 	request  *iambridge.AuthenticateRequest
+	metadata metadata.MD
 }
 
 func (f *fakeIAMAuthenticationClient) Authenticate(
-	_ context.Context,
+	ctx context.Context,
 	req *iambridge.AuthenticateRequest,
 	_ ...grpc.CallOption,
 ) (*iambridge.AuthenticateResponse, error) {
 	f.request = req
+	f.metadata, _ = metadata.FromOutgoingContext(ctx)
 	return f.response, nil
 }
 
@@ -56,14 +61,16 @@ type fakeIAMSessionClient struct {
 	iamapi.AuthenticationServiceClient
 	response *iamapi.SelectTenantResponse
 	request  *iamapi.SelectTenantRequest
+	metadata metadata.MD
 }
 
 func (f *fakeIAMSessionClient) SelectTenant(
-	_ context.Context,
+	ctx context.Context,
 	req *iamapi.SelectTenantRequest,
 	_ ...grpc.CallOption,
 ) (*iamapi.SelectTenantResponse, error) {
 	f.request = req
+	f.metadata, _ = metadata.FromOutgoingContext(ctx)
 	return f.response, nil
 }
 
@@ -216,7 +223,7 @@ func TestBuildLoginContextAggregatesIAMAuthorization(t *testing.T) {
 		IAMAuthenticationClient: authClient,
 		IAMSessionClient:        sessionClient,
 		IAMTenantAccessClient:   tenantAccessClient,
-		IAMServiceToken:         "service-token",
+		IAMServiceID:            "smart-photo-studio-bff",
 	}}
 	user := &ucapi.UserWithToken{
 		UserId:      "user-1",
@@ -259,6 +266,18 @@ func TestBuildLoginContextAggregatesIAMAuthorization(t *testing.T) {
 	if sessionClient.request.GetSource() != "session" {
 		t.Fatalf("tenant selection source = %q", sessionClient.request.GetSource())
 	}
+	if got := authClient.metadata.Get("authorization"); len(got) != 0 {
+		t.Fatalf("Authenticate() authorization metadata = %v", got)
+	}
+	if got := sessionClient.metadata.Get("authorization"); len(got) != 1 || got[0] != "Bearer iam-access-token" {
+		t.Fatalf("SelectTenant() authorization metadata = %v", got)
+	}
+	if got := tenantAccessClient.metadata.Get("x-pg-service-id"); len(got) != 1 || got[0] != "smart-photo-studio-bff" {
+		t.Fatalf("ResolveTenantContext() service ID metadata = %v", got)
+	}
+	if got := tenantAccessClient.metadata.Get("authorization"); len(got) != 0 {
+		t.Fatalf("ResolveTenantContext() unexpected authorization metadata = %v", got)
+	}
 }
 
 func TestListLoginTenantsByMobile(t *testing.T) {
@@ -298,6 +317,9 @@ func TestListLoginTenantsByMobile(t *testing.T) {
 	if iamClient.request.GetUserId() != "user-1" {
 		t.Fatalf("ListLoginTenants() userID = %q", iamClient.request.GetUserId())
 	}
+	if got := iamClient.metadata.Get("authorization"); len(got) != 0 {
+		t.Fatalf("ListLoginTenants() authorization metadata = %v", got)
+	}
 }
 
 func TestListLoginTenantsByMobileRequiresMobile(t *testing.T) {
@@ -307,5 +329,20 @@ func TestListLoginTenantsByMobileRequiresMobile(t *testing.T) {
 	_, err := account.listLoginTenantsByMobile(context.Background(), " ")
 	if !kerr.IsBadRequest(err) {
 		t.Fatalf("listLoginTenantsByMobile() error = %v, want bad request", err)
+	}
+}
+
+func TestListLoginTenantsDoesNotRequireIAMServiceID(t *testing.T) {
+	t.Parallel()
+
+	iamClient := &fakeIAMMembershipClient{response: &iamapi.ListLoginTenantsResponse{}}
+	account := &Account{Handler: &server.Handler{
+		IAMMembershipClient: iamClient,
+	}}
+	if _, err := account.listLoginTenants(context.Background(), "user-1"); err != nil {
+		t.Fatalf("listLoginTenants() error = %v", err)
+	}
+	if got := iamClient.metadata.Get("authorization"); len(got) != 0 {
+		t.Fatalf("ListLoginTenants() authorization metadata = %v", got)
 	}
 }

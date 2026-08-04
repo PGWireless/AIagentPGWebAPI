@@ -78,7 +78,7 @@
 | 404 | 下游资源不存在 |
 | 450 | 下游自定义业务错误；具体业务码见响应体 `code` |
 | 500 | 服务内部错误 |
-| 503 | IAM 服务凭证未配置或依赖服务不可用 |
+| 503 | IAM 服务标识未配置或依赖服务不可用 |
 
 > BFF 对 Kratos 标准错误只输出数值 `code` 和 `message`，内部 reason（如 `MOBILE_REQUIRED`）不会出现在 HTTP 响应体中。下文错误表因此以 HTTP 状态码、触发条件和实际消息为主。
 
@@ -507,8 +507,12 @@ curl -X POST '{BASE_URL}/v1/account/login/verify-code' \
 | 401 | 登录用户 ID 无效 | `登录用户信息无效` |
 | 401 | usercenter Token 无效，或 IAM 未返回可信主体/上下文 | `authentication failed` 或对应 IAM 错误 |
 | 403 | 用户的可登录租户列表中不存在 `tenantID` | `无权访问该租户` |
-| 503 | IAM 服务凭证未配置 | `IAM 服务凭证未配置` |
+| 503 | BFF 未配置 IAM 服务标识 | `IAM 服务标识未配置` |
 | 450/5xx | usercenter-svc 或 IAM 返回业务错误或服务错误 | 透传下游消息 |
+
+> BFF 调用 IAM 时仅携带 `params.iamServiceID` 对应的 `x-pg-service-id`，该标识只用于调用方
+> 识别、审计和限流，不使用 secret、不创建服务会话，也不查询 workload 数据。用户 Token、
+> 租户成员关系和权限仍由 IAM 校验，前端不需要回传服务标识。
 
 ---
 
@@ -855,7 +859,7 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 | 401 | IAM 未返回可信访问上下文 | `IAM 未返回可信访问上下文` |
 | 403 | IAM 决策不是 `allowed`/`masked`，范围无效或决策已过期 | 按接口分别为 `无权查询会话列表`、`无权查询会话历史消息`、`无权发送会话消息` |
 | 500 | 权限请求或决策无法序列化 | `权限上下文序列化失败` |
-| 503 | 服务端未配置 IAM 服务凭证 | `IAM 服务凭证未配置` |
+| 503 | 服务端未配置 IAM 服务标识 | `IAM 服务标识未配置` |
 | 450/5xx | IAM、usercenter-svc 或 smart-photo-studio-svc 返回其他错误 | 透传下游错误消息 |
 
 ## 接入注意事项
