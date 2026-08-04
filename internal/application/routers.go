@@ -2,6 +2,7 @@ package application
 
 import (
 	"github.com/gorilla/mux"
+
 	v1app "github.com/pinguo-icc/kratos-template-bff/internal/application/v1"
 
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
@@ -16,9 +17,10 @@ func PathParam(ctx Context, name string) (val string, ok bool) {
 }
 
 type RouterDefines struct {
-	E            *v1app.Example
-	Account      *v1app.Account
-	Conversation *v1app.Conversation
+	E                 *v1app.Example
+	Account           *v1app.Account
+	Conversation      *v1app.Conversation
+	MaterialPositions *v1app.MaterialPositions
 }
 
 func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
@@ -28,6 +30,8 @@ func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
 			rd.E.Routes(v1)
 			rd.Account.Routes(v1)
 			rd.Conversation.Routes(v1)
+			rd.MaterialPositions.RoutesV2(v1)
+			rd.MaterialPositions.RoutesV4(v1)
 		}
 	}
 }

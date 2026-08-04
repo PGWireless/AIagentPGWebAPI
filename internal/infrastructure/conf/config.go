@@ -3,10 +3,16 @@ package conf
 import (
 	"time"
 
+	"github.com/pinguo-icc/go-base/v2/iplocator"
 	lconfig "github.com/pinguo-icc/kratos-library/v2/conf"
 	klog "github.com/pinguo-icc/kratos-library/v2/log"
 	"github.com/pinguo-icc/kratos-library/v2/trace"
 )
+
+const AppEnv = "prod"
+
+type SupportScopeEnvs struct {
+}
 
 type Bootstrap struct {
 	App     *App
@@ -14,6 +20,7 @@ type Bootstrap struct {
 	Params  *Params
 	Trace   *trace.Config
 	HTTPLog *klog.HTTPServerLogConfig
+	MaxMind *iplocator.MaxMindConfig
 }
 
 type Params struct {
@@ -21,6 +28,7 @@ type Params struct {
 	IAMSvcAddr              string
 	SmartPhotoStudioSvcAddr string
 	IAMServiceToken         string
+	OpsMaterialSvcAddr      string
 }
 
 func Load(env string) (*Bootstrap, error) {

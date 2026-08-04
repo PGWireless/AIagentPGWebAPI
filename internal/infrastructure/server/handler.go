@@ -18,14 +18,16 @@ import (
 	"github.com/pinguo-icc/go-base/v2/iuser"
 	kierr "github.com/pinguo-icc/kratos-library/v2/ierr"
 	klog "github.com/pinguo-icc/kratos-library/v2/log"
-	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
-	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
-	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/render"
+	opmapi "github.com/pinguo-icc/operational-materials-v2-svc/api"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
 	conversationapi "github.com/pinguo-icc/smart-photo-studio-svc/api/conversation"
 	ucapi "github.com/pinguo-icc/usercenter-svc/api"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
+
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/render"
 )
 
 type Handler struct {
@@ -35,6 +37,8 @@ type Handler struct {
 	IAMSessionClient         iamapi.AuthenticationServiceClient
 	IAMTenantAccessClient    iamapi.TenantIdentityAccessServiceClient
 	StudioConversationClient conversationapi.ConversationServiceClient
+	MaterialPositionsClient  opmapi.MaterialPositionsClient
+	MaterialServiceClient    opmapi.MaterialServiceClient
 	IAMServiceToken          string
 }
 
@@ -103,6 +107,14 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 		return
 	}
 
+	opsMaterialConn, err := grpcConnection(c.OpsMaterialSvcAddr, logger, traceProvider)
+	if err != nil {
+		userCenterConn.Close()
+		iamConn.Close()
+		studioConn.Close()
+		return
+	}
+
 	h = &Handler{
 		UserCenterClient:         ucapi.NewUserCenterClient(userCenterConn),
 		IAMMembershipClient:      iamapi.NewMembershipAdministrationServiceClient(iamConn),
@@ -111,6 +123,8 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 		IAMTenantAccessClient:    iamapi.NewTenantIdentityAccessServiceClient(iamConn),
 		StudioConversationClient: conversationapi.NewConversationServiceClient(studioConn),
 		IAMServiceToken:          c.IAMServiceToken,
+		MaterialPositionsClient:  opmapi.NewMaterialPositionsClient(opsMaterialConn),
+		MaterialServiceClient:    opmapi.NewMaterialServiceClient(opsMaterialConn),
 	}
 
 	cancel = func() {
