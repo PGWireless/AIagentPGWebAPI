@@ -6,6 +6,7 @@ import (
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/pinguo-icc/field-definitions/pkg/fieldvalue2"
 	opmapi "github.com/pinguo-icc/operational-materials-v2-svc/api"
+	agentapi "github.com/pinguo-icc/smart-photo-studio-svc/api/agent"
 
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 )
@@ -13,14 +14,27 @@ import (
 const exportAgentPositionCode = "systemAgent"
 
 type ExportAgentService struct {
+	*server.Handler
 	MaterialPositions *MaterialPositions
 }
 
 // Routes 注册会话相关路由。
 func (c *ExportAgentService) Routes(r *khttp.Router) {
-	conversations := r.Group("/export-agents")
+	conversations := r.Group("/expert-agents")
 	conversations.GET("/categories", server.HandlerFunc(c.Categories))
 	conversations.GET("/agents", server.HandlerFunc(c.Agents))
+	conversations.GET("/feature-tags", server.HandlerFunc(c.FeatureTags))
+}
+
+// FeatureTags 返回所有专家 Agent 的 featureTags。
+func (c *ExportAgentService) FeatureTags(ctx Context) (interface{}, error) {
+	rsp, err := c.StudioAgentClient.GetAgentExportFeatureTags(ctx, &agentapi.GetAgentExportFeatureTagsRequest{})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]interface{}{
+		"featureTags": rsp.GetFeatureTags(),
+	}, nil
 }
 
 func (c *ExportAgentService) Agents(ctx Context) (interface{}, error) {
