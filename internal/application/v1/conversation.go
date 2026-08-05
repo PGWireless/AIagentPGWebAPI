@@ -281,8 +281,6 @@ func validateListConversationsRequest(req *ListConversationsRequest) error {
 		return kerr.BadRequest("INVALID_PAGE", "page 不能小于 0")
 	case req.PageSize < 0 || req.PageSize > 100:
 		return kerr.BadRequest("INVALID_PAGE_SIZE", "pageSize 必须在 0 到 100 之间")
-	case strings.TrimSpace(req.AgentID) == "":
-		return kerr.BadRequest("AGENT_ID_REQUIRED", "agentId 不能为空")
 	case utf8.RuneCountInString(strings.TrimSpace(req.AgentID)) > maxAgentIDRunes:
 		return kerr.BadRequest("INVALID_AGENT_ID", "agentId 不能超过 128 个字符")
 	case req.Status != "" &&
