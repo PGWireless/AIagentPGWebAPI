@@ -9,6 +9,7 @@ import (
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
+	"github.com/google/uuid"
 	"github.com/pinguo-icc/go-base/v2/ipfilter"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/cparam"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
@@ -152,6 +153,12 @@ type LoginByMobileVerifyCodeResponse struct {
 	LoginContext *LoginContext `json:"loginContext"`
 }
 
+type loginRequestMetadata struct {
+	clientFingerprint string
+	requestID         string
+	traceID           string
+}
+
 // LoginByMobileVerifyCode 校验短信验证码，并建立已绑定租户的 IAM 登录上下文。
 func (a *Account) LoginByMobileVerifyCode(
 	ctx Context,
@@ -185,7 +192,7 @@ func (a *Account) LoginByMobileVerifyCode(
 		ctx,
 		user,
 		tenant,
-		loginClientFingerprint(ctx),
+		extractLoginRequestMetadata(ctx),
 	)
 	if err != nil {
 		return nil, err
@@ -199,7 +206,7 @@ func (a *Account) buildLoginContext(
 	ctx context.Context,
 	user *ucapi.UserWithToken,
 	tenant *iamapi.LoginTenant,
-	clientFingerprint string,
+	requestMetadata loginRequestMetadata,
 ) (*LoginContext, error) {
 	authenticated, err := a.IAMAuthenticationClient.Authenticate(
 		ctx,
@@ -210,7 +217,7 @@ func (a *Account) buildLoginContext(
 					Token:   user.GetToken(),
 				},
 			},
-			ClientFingerprint: clientFingerprint,
+			ClientFingerprint: requestMetadata.clientFingerprint,
 		},
 	)
 	if err != nil {
@@ -250,6 +257,8 @@ func (a *Account) buildLoginContext(
 			AccessToken: authenticated.GetAccessToken(),
 			ActorChain:  actorChain,
 			Selection:   selected.GetSelection(),
+			RequestId:   requestMetadata.requestID,
+			TraceId:     requestMetadata.traceID,
 		},
 	)
 	if err != nil {
@@ -286,6 +295,18 @@ func (a *Account) buildLoginContext(
 			RequestedScope:  resolved.GetContext().GetOrganizationScope(),
 		},
 	}, nil
+}
+
+func extractLoginRequestMetadata(ctx Context) loginRequestMetadata {
+	requestID := strings.TrimSpace(ctx.Request().Header.Get("X-Request-Id"))
+	if requestID == "" {
+		requestID = uuid.NewString()
+	}
+	return loginRequestMetadata{
+		clientFingerprint: loginClientFingerprint(ctx),
+		requestID:         requestID,
+		traceID:           requestTraceID(ctx),
+	}
 }
 
 func sanitizedLoginUser(user *ucapi.UserWithToken) *ucapi.UserWithToken {

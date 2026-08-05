@@ -237,7 +237,11 @@ func TestBuildLoginContextAggregatesIAMAuthorization(t *testing.T) {
 		context.Background(),
 		user,
 		&iamapi.LoginTenant{Id: "tenant-1", Name: "租户一"},
-		"device-1",
+		loginRequestMetadata{
+			clientFingerprint: "device-1",
+			requestID:         "request-1",
+			traceID:           "trace-1",
+		},
 	)
 	if err != nil {
 		t.Fatalf("buildLoginContext() error = %v", err)
@@ -277,6 +281,12 @@ func TestBuildLoginContextAggregatesIAMAuthorization(t *testing.T) {
 	}
 	if got := tenantAccessClient.metadata.Get("authorization"); len(got) != 0 {
 		t.Fatalf("ResolveTenantContext() unexpected authorization metadata = %v", got)
+	}
+	if got := tenantAccessClient.resolveRequest.GetRequestId(); got != "request-1" {
+		t.Fatalf("ResolveTenantContext() request ID = %q", got)
+	}
+	if got := tenantAccessClient.resolveRequest.GetTraceId(); got != "trace-1" {
+		t.Fatalf("ResolveTenantContext() trace ID = %q", got)
 	}
 }
 
