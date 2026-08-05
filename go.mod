@@ -6,7 +6,7 @@ require (
 	github.com/go-kratos/kratos/contrib/log/zap/v2 v2.0.0-20230808051727-7888107c4b4f
 	github.com/go-kratos/kratos/v2 v2.9.2
 	github.com/google/uuid v1.6.0
-	github.com/google/wire v0.5.0
+	github.com/google/wire v0.6.0
 	github.com/gorilla/handlers v1.5.1
 	github.com/gorilla/mux v1.8.1
 	github.com/pinguo-icc/field-definitions v1.70.0
@@ -15,7 +15,7 @@ require (
 	github.com/pinguo-icc/operational-basic-svc v1.70.0
 	github.com/pinguo-icc/operational-materials-v2-svc v1.80.0
 	github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260805014826-5daf2a80d14d
-	github.com/pinguo-icc/smart-photo-studio-svc v0.0.0-20260731031609-1a9151597cb5
+	github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260805090418-105b2975c266
 	github.com/pinguo-icc/usercenter-svc v1.79.2
 	github.com/stretchr/testify v1.10.0
 	go.opentelemetry.io/otel v1.34.0

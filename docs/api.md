@@ -2,7 +2,7 @@
 
 本文档覆盖当前服务实际注册的全部 9 条 HTTP 路由。对外接口由 BFF 手工注册，账号和会话数据通过内部 gRPC 服务获取。
 
-> 最后更新：2026-07-31
+> 最后更新：2026-08-05
 >
 > 路由基准：当前工作区源码及 `go.mod` 锁定的下游 protobuf 定义。
 >
@@ -20,7 +20,7 @@
 | 5 | POST | `/v1/account/login/verify-code` | 手机验证码登录并选择租户 | 否 |
 | 6 | POST | `/v1/conversations/list` | 查询会话列表 | Bearer Token |
 | 7 | POST | `/v1/conversations/messages/history` | 查询会话历史消息 | Bearer Token |
-| 8 | POST | `/v1/conversations/messages/send` | 发送消息或创建会话 | Bearer Token |
+| 8 | POST | `/v1/conversations/messages/send` | 创建会话并发送首条消息 | Bearer Token |
 
 ## 通用约定
 
@@ -199,6 +199,7 @@ BFF 会从该 Bearer 凭证恢复 IAM 会话、主体链和租户选择，再由
 | `unreadCount` | int64/string | 当前访问主体的未读数；protobuf JSON 中为字符串 |
 | `createdAt` | Timestamp/string | 创建时间，RFC 3339 |
 | `updatedAt` | Timestamp/string | 更新时间，RFC 3339 |
+| `agentId` | string | 处理该会话的智能体标识 |
 
 ### 会话附件 `ConversationAttachmentEntity`
 
@@ -531,6 +532,7 @@ curl -X POST '{BASE_URL}/v1/account/login/verify-code' \
 | `page` | int32 | 否 | `1` | 从 1 开始；传 `0` 表示使用默认值；不能小于 0 |
 | `pageSize` | int32 | 否 | `20` | 传 `0` 表示使用默认值，最大 100 |
 | `status` | string | 否 | `active` | `""`、`unspecified`、`active`、`archived` |
+| `agentId` | string | 是 | - | 待筛选的智能体标识，去除首尾空格后不能为空，最多 128 个 Unicode 字符 |
 
 请求示例：
 
@@ -542,7 +544,8 @@ curl -X POST '{BASE_URL}/v1/conversations/list' \
   -d '{
     "page": 1,
     "pageSize": 20,
-    "status": "active"
+    "status": "active",
+    "agentId": "agent_001"
   }'
 ```
 
@@ -574,7 +577,8 @@ curl -X POST '{BASE_URL}/v1/conversations/list' \
       },
       "unreadCount": "1",
       "createdAt": "2026-07-31T08:00:00Z",
-      "updatedAt": "2026-07-31T08:30:00Z"
+      "updatedAt": "2026-07-31T08:30:00Z",
+      "agentId": "agent_001"
     }
   ],
   "pagination": {
@@ -600,6 +604,8 @@ curl -X POST '{BASE_URL}/v1/conversations/list' \
 | 400 | `page < 0` | `page 不能小于 0` |
 | 400 | `pageSize < 0` 或 `pageSize > 100` | `pageSize 必须在 0 到 100 之间` |
 | 400 | `status` 不在允许范围 | `status 无效` |
+| 400 | `agentId` 为空 | `agentId 不能为空` |
+| 400 | `agentId` 超过 128 字符 | `agentId 不能超过 128 个字符` |
 
 此外可能返回“会话接口通用错误”一节中的认证、权限和依赖错误。
 
@@ -692,14 +698,12 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/history' \
 
 ---
 
-## 8. 发送消息或创建会话
+## 8. 创建会话并发送首条消息
 
 **POST** `/v1/conversations/messages/send`
 
-说明：
+说明：每次调用均创建新会话并写入首条消息，会话标题由服务端根据首条消息生成。
 
-- `conversationId` 非空：向已有会话发送消息。
-- `conversationId` 为空：创建新会话并写入首条消息。
 - `idempotencyKey` 用于保证客户端重试不会重复写入消息。
 - IAM 可能根据字段规则对响应中的对象引用等字段进行脱敏。
 
@@ -709,10 +713,9 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/history' \
 
 | 参数名 | 类型 | 是否必填 | 说明 |
 |---|---|---|---|
-| `conversationId` | string | 否 | 已有会话 ID；传入时必须为 24 位十六进制 ObjectID；为空时创建新会话 |
-| `title` | string | 否 | 新会话标题，最多 200 个 Unicode 字符；仅创建新会话时使用 |
 | `content` | ConversationRecordContentEntity | 是 | 消息内容 |
 | `idempotencyKey` | string | 是 | 去除空格后不能为空，最多 128 个 Unicode 字符 |
+| `agentId` | string | 是 | 处理该会话的智能体标识，去除首尾空格后不能为空，最多 128 个 Unicode 字符 |
 
 创建文本会话请求示例：
 
@@ -721,14 +724,13 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
   -H 'Authorization: Bearer <loginContext.authorization.accessToken>' \
   -H 'Content-Type: application/json' \
   -d '{
-    "conversationId": "",
-    "title": "产品精修需求",
     "content": {
       "contentType": "text",
       "text": "请帮我处理这组照片",
       "attachments": []
     },
-    "idempotencyKey": "msg-20260731-0001"
+    "idempotencyKey": "msg-20260731-0001",
+    "agentId": "agent_001"
   }'
 ```
 
@@ -736,8 +738,6 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 
 ```json
 {
-  "conversationId": "688b5fd843b48d40ac0c9f01",
-  "title": "",
   "content": {
     "contentType": "mixed",
     "text": "原图在附件中",
@@ -751,15 +751,15 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
       }
     ]
   },
-  "idempotencyKey": "msg-20260731-0002"
+  "idempotencyKey": "msg-20260731-0002",
+  "agentId": "agent_001"
 }
 ```
 
 新会话标题规则：
 
-- `title` 非空时，去除首尾空格后使用该标题。
-- `title` 为空且正文非空时，使用折叠空白后的正文前 50 个 Unicode 字符。
-- `title` 和正文均为空时，默认标题为 `新会话`。
+- 正文非空时，使用折叠空白后的正文前 20 个 Unicode 字符。
+- 正文为空时，默认标题为 `新会话`。
 
 成功响应示例：
 
@@ -788,7 +788,8 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
     },
     "unreadCount": "0",
     "createdAt": "2026-07-31T08:30:00Z",
-    "updatedAt": "2026-07-31T08:30:00Z"
+    "updatedAt": "2026-07-31T08:30:00Z",
+    "agentId": "agent_001"
   },
   "record": {
     "id": "688b60b943b48d40ac0c9f02",
@@ -820,10 +821,10 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 | HTTP 状态码 | 触发条件 | message |
 |---|---|---|
 | 400 | `content` 缺失 | `content 不能为空` |
-| 400 | 非空 `conversationId` 格式非法 | `conversationId 无效` |
+| 400 | `agentId` 为空 | `agentId 不能为空` |
+| 400 | `agentId` 超过 128 字符 | `agentId 不能超过 128 个字符` |
 | 400 | `idempotencyKey` 为空 | `idempotencyKey 不能为空` |
 | 400 | `idempotencyKey` 超过 128 字符 | `idempotencyKey must not exceed 128 characters` |
-| 400 | `title` 超过 200 字符 | `title must not exceed 200 characters` |
 | 400 | `contentType` 非法 | `invalid content.contentType` |
 | 400 | `text` 超过 10,000 字符 | `content.text must not exceed 10000 characters` |
 | 400 | 附件超过 20 个 | `content.attachments must not exceed 20 items` |
@@ -832,7 +833,6 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 | 400 | `mixed` 类型的正文和附件都为空 | `message content must not be empty` |
 | 400 | 附件必填字段为空 | `attachmentId, name, mimeType and objectRef are required` |
 | 400 | 附件 `size < 0` | `attachment.size must not be negative` |
-| 404 | 已有会话不存在或对当前主体不可见 | 下游通常返回 `conversation not found` |
 
 此外可能返回“会话接口通用错误”一节中的认证、权限和依赖错误。
 
@@ -869,5 +869,6 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 3. 会话接口只发送登录响应中的 Bearer Token；不要增加 `userToken`、`userId`、`tenantId`、`permission` Header，也不要在请求体重复传权限结构。
 4. 历史消息使用 `nextBeforeSequence` 游标向前翻页，不要将它当成页码。
 5. 发送消息重试时复用 `idempotencyKey`。
-6. 前端解析 protobuf 响应时，应将 `sequence`、`unreadCount`、`nextBeforeSequence` 等 `int64` 字段按字符串处理，避免 JavaScript 精度丢失。
-7. `loginContext.authorization.accessToken`、手机号和附件对象引用属于敏感信息，日志和埋点必须脱敏。
+6. 查询会话列表和创建会话时必须传入同一个业务场景对应的 `agentId`。
+7. 前端解析 protobuf 响应时，应将 `sequence`、`unreadCount`、`nextBeforeSequence` 等 `int64` 字段按字符串处理，避免 JavaScript 精度丢失。
+8. `loginContext.authorization.accessToken`、手机号和附件对象引用属于敏感信息，日志和埋点必须脱敏。

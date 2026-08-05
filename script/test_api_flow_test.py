@@ -65,6 +65,9 @@ class MockAPIHandler(BaseHTTPRequestHandler):
             self.send_json({"code": 401, "message": "unauthorized"}, 401)
             return
         if self.path == "/v1/conversations/list":
+            if payload.get("agentId") != "agent-1":
+                self.send_json({"code": 400, "message": "unexpected agentId"}, 400)
+                return
             self.send_json(
                 {
                     "items": [],
@@ -73,6 +76,13 @@ class MockAPIHandler(BaseHTTPRequestHandler):
             )
             return
         if self.path == "/v1/conversations/messages/send":
+            if (
+                payload.get("agentId") != "agent-1"
+                or "conversationId" in payload
+                or "title" in payload
+            ):
+                self.send_json({"code": 400, "message": "unexpected send payload"}, 400)
+                return
             self.__class__.send_count += 1
             self.send_json(
                 {
@@ -104,6 +114,7 @@ class APITestFlowTest(unittest.TestCase):
         script = Path(__file__).with_name("test_api_flow.py")
         env = os.environ.copy()
         env["BASE_URL"] = f"http://127.0.0.1:{self.server.server_port}"
+        env["AGENT_ID"] = "agent-1"
         result = subprocess.run(
             [str(script)],
             capture_output=True,

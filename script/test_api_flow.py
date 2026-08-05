@@ -16,6 +16,7 @@ MOBILE = "17761257515"
 VERIFY_CODE = "6389"
 COUNTRY_CODE = "86"
 TENANT_ID = os.environ.get("TENANT_ID", "").strip()
+AGENT_ID = os.environ.get("AGENT_ID", "agentId-test").strip()
 TEST_MESSAGE = os.environ.get("TEST_MESSAGE", "API flow test message")
 HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", "15"))
 RUN_ID = f"api-flow-{time.strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
@@ -100,6 +101,7 @@ def require(condition: bool, message: str) -> None:
 def run_flow() -> None:
     print(f"API flow target: {BASE_URL}")
     print("SMS verification-code sending is skipped.")
+    require(bool(AGENT_ID), "AGENT_ID is required")
 
     request_json("health check", "GET", "/ping", 204)
 
@@ -160,7 +162,7 @@ def run_flow() -> None:
         "POST",
         "/v1/conversations/list",
         200,
-        {"page": 1, "pageSize": 20, "status": "active"},
+        {"page": 1, "pageSize": 20, "status": "active", "agentId": AGENT_ID},
         access_token,
     )
     require(conversations_response is not None, "conversation list response is empty")
@@ -172,16 +174,16 @@ def run_flow() -> None:
     )
     print(f"INFO: active conversations: {len(conversations)}")
 
-    idempotency_key = f"{RUN_ID}-message"
+    #idempotency_key = f"{RUN_ID}-message"
+    idempotency_key = f"idempotency_key-message"
     send_payload = {
-        "conversationId": "",
-        "title": f"API flow test {RUN_ID}",
         "content": {
             "contentType": "text",
             "text": TEST_MESSAGE,
             "attachments": [],
         },
         "idempotencyKey": idempotency_key,
+        "agentId": AGENT_ID,
     }
     send_response = request_json(
         "create conversation and send message",
