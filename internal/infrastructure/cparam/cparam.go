@@ -1,3 +1,4 @@
+// Package cparam forwards HTTP common parameters to downstream gRPC services.
 package cparam
 
 import (
@@ -11,6 +12,8 @@ import (
 
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
 )
+
+const commonParamsMetadataKey = "x-req-cparams"
 
 type Params = baseparam.CommonParam
 
@@ -26,26 +29,22 @@ func GetPrefetch(cp *Params) int32 {
 	return v
 }
 
-// GRPCCommonParams grpc传输请求公共参数
+// GRPCCommonParams adds the request common parameters to outgoing gRPC metadata.
 func GRPCCommonParams(ctx context.Context) context.Context {
 	cp := baseparam.FromContext(ctx)
-	md, ok := metadata.FromOutgoingContext(ctx)
-	if ok {
-		md.Delete("x-req-cparams")
+	if cp == nil {
+		cp = &baseparam.CommonParam{}
 	}
 
-	if cp.DataEnv == "" {
-		cp.DataEnv = conf.AppEnv
+	encoded, err := json.Marshal(cp)
+	if err != nil {
+		encoded = []byte("{}")
 	}
 
-	pb, err := json.Marshal(cp)
-	if err == nil {
-		nctx := metadata.NewOutgoingContext(ctx, md)
-
-		return metadata.AppendToOutgoingContext(nctx, "x-req-cparams", string(pb))
-	}
-
-	return metadata.AppendToOutgoingContext(ctx, "x-req-cparams", "{}")
+	md, _ := metadata.FromOutgoingContext(ctx)
+	md = md.Copy()
+	md.Set(commonParamsMetadataKey, string(encoded))
+	return metadata.NewOutgoingContext(ctx, md)
 }
 
 func FromContext(ctx context.Context) *Params {

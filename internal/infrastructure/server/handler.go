@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 	"reflect"
-
+	"strings"
 	"time"
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
@@ -25,6 +25,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 
+	"google.golang.org/grpc/metadata"
+
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/cparam"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
@@ -40,7 +42,7 @@ type Handler struct {
 	StudioConversationClient conversationapi.ConversationServiceClient
 	MaterialPositionsClient  opmapi.MaterialPositionsClient
 	MaterialServiceClient    opmapi.MaterialServiceClient
-	IAMServiceToken          string
+	IAMServiceID             string
 }
 
 func grpcConnection(
@@ -123,9 +125,9 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 		IAMSessionClient:         iamapi.NewAuthenticationServiceClient(iamConn),
 		IAMTenantAccessClient:    iamapi.NewTenantIdentityAccessServiceClient(iamConn),
 		StudioConversationClient: conversationapi.NewConversationServiceClient(studioConn),
-		IAMServiceToken:          c.IAMServiceToken,
 		MaterialPositionsClient:  opmapi.NewMaterialPositionsClient(opsMaterialConn),
 		MaterialServiceClient:    opmapi.NewMaterialServiceClient(opsMaterialConn),
+		IAMServiceID:             c.IAMServiceID,
 	}
 
 	cancel = func() {
@@ -143,6 +145,19 @@ func GRPCCommonParams(next http.Handler) http.Handler {
 		next.ServeHTTP(rw, r.WithContext(mCtx))
 	})
 }
+
+// IAMServiceContext 为可信系统调用附加仅用于标识调用方的服务 ID。
+func (h *Handler) IAMServiceContext(ctx context.Context) (context.Context, error) {
+	serviceID := strings.TrimSpace(h.IAMServiceID)
+	if serviceID == "" {
+		return nil, kerr.ServiceUnavailable(
+			"IAM_SERVICE_ID_UNAVAILABLE",
+			"IAM 服务标识未配置",
+		)
+	}
+	return metadata.AppendToOutgoingContext(ctx, "x-pg-service-id", serviceID), nil
+}
+
 func HandlerFunc(handler interface{}) khttp.HandlerFunc {
 	setSpanToRsp := func(ctx khttp.Context) {
 		span := trace.SpanFromContext(ctx)

@@ -20,8 +20,8 @@ import (
 // Injectors from wire.go:
 
 func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(), error) {
-	http := bootstrap.Http
 	app := bootstrap.App
+	http := bootstrap.Http
 	config := bootstrap.Trace
 	tracerProvider := trace.NewTracerProvider(config)
 	params := bootstrap.Params
@@ -59,7 +59,7 @@ func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(),
 		ExportAgentService: exportAgentService,
 	}
 	httpServerLogConfig := bootstrap.HTTPLog
-	httpServer, cleanup2 := server.NewHttpServer(http, app, logger, tracerProvider, routerDefines, httpServerLogConfig)
+	httpServer, cleanup2 := server.NewHttpServer(app, http, logger, tracerProvider, routerDefines, httpServerLogConfig)
 	kratosApp := newApp(logger, httpServer)
 	return kratosApp, func() {
 		cleanup2()

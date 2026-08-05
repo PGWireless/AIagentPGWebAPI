@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -23,14 +24,24 @@ import (
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/render"
 )
 
+const (
+	defaultAppID        = "smartPhotoStudio"
+	commonParamLanguage = "zh-hans"
+	commonParamPlatform = "iOS"
+	defaultAppVersion   = "1.0"
+	dataEnvProd         = "prod"
+	dataEnvQA           = "qa"
+	dataEnvDev          = "dev"
+)
+
 type Register interface {
 	RouteRegister(*khttp.Router)
 }
 
 // New new a bm server.
 func NewHttpServer(
+	app *conf.App,
 	config *conf.HTTP,
-	cfgApp *conf.App,
 	logger log.Logger,
 	provider trace.TracerProvider,
 	r Register,
@@ -47,11 +58,12 @@ func NewHttpServer(
 		),
 		khttp.ErrorEncoder(buildErrorEncoder(logger)),
 		khttp.Filter(
-			commonHeaders(cfgApp),
+			commonHeaders(app),
 			cors(),
 			traceFilter(provider),
 			denv.HTTPFilter,
 			param.HTTPFilter(),
+			// defaultCommonParam(app),
 		),
 	}
 
@@ -92,8 +104,8 @@ func commonHeaders(cfgApp *conf.App) khttp.FilterFunc {
 		"Pg-Platform":     "iOS",
 		"Pg-Region":       "cn",
 		"Pg-Screensize":   "1920*1080",
-		"Pg-Time":         "1785833867",
-		"Pg-Upgradestamp": "1635400194",
+		"Pg-Time":         fmt.Sprint("%d", time.Now().Unix()),
+		"Pg-Upgradestamp": fmt.Sprint("%d", time.Now().Unix()),
 		"Pg-Utcoffset":    "28800",
 	}
 	return func(handler http.Handler) http.Handler {
@@ -103,6 +115,46 @@ func commonHeaders(cfgApp *conf.App) khttp.FilterFunc {
 			}
 			handler.ServeHTTP(w, r)
 		})
+	}
+}
+
+func defaultCommonParam(app *conf.App) khttp.FilterFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cp := param.FromContext(r.Context())
+			if cp == nil {
+				cp = &param.CommonParam{}
+				r = r.WithContext(param.Store(r.Context(), cp))
+			}
+
+			if cp.AppID == "" {
+				cp.AppID = defaultAppID
+			}
+			if scope := strings.TrimSpace(r.Header.Get("X-Pg-Scope")); scope != "" {
+				cp.AppID = scope
+			}
+			cp.DataEnv = commonParamDataEnv(app.Env)
+			cp.Language = commonParamLanguage
+			cp.Platform = commonParamPlatform
+			if cp.AppVersion == "" {
+				cp.AppVersion = defaultAppVersion
+			}
+			if cp.Region == "" {
+				cp.Region = app.Region
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func commonParamDataEnv(env string) string {
+	switch env {
+	case dataEnvProd:
+		return dataEnvProd
+	case dataEnvQA:
+		return dataEnvQA
+	default:
+		return dataEnvDev
 	}
 }
 

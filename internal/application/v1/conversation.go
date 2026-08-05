@@ -208,18 +208,10 @@ func (c *Conversation) authorizedStudioContext(
 	ctx context.Context,
 	authorization studioAuthorization,
 ) (context.Context, error) {
-	if strings.TrimSpace(c.IAMServiceToken) == "" {
-		return nil, kerr.ServiceUnavailable(
-			"IAM_SERVICE_CREDENTIAL_UNAVAILABLE",
-			"IAM 服务凭证未配置",
-		)
+	iamContext, err := c.IAMServiceContext(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	iamContext := metadata.AppendToOutgoingContext(
-		ctx,
-		"authorization",
-		"Bearer "+strings.TrimSpace(c.IAMServiceToken),
-	)
 	resolved, err := c.IAMTenantAccessClient.ResolveTenantContext(
 		iamContext,
 		&iamapi.ResolveTenantContextRequest{
