@@ -1,7 +1,10 @@
 package v1
 
 import (
+	"strings"
+
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
+	"github.com/pinguo-icc/field-definitions/pkg/fieldvalue2"
 	opmapi "github.com/pinguo-icc/operational-materials-v2-svc/api"
 
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
@@ -23,6 +26,10 @@ func (c *ExportAgentService) Routes(r *khttp.Router) {
 func (c *ExportAgentService) Agents(ctx Context) (interface{}, error) {
 	rsp, err := c.MaterialPositions.materials(ctx, exportAgentPositionCode, func(request *opmapi.PlaceMaterialsRequest) {
 		request.ReturnCurrPlan = true
+		cates := ctx.Query().Get("categoryId")
+		if cates != "" {
+			request.Cates = strings.Split(cates, ",")
+		}
 	})
 	if err != nil {
 		return nil, err
@@ -36,8 +43,18 @@ func (c *ExportAgentService) Agents(ctx Context) (interface{}, error) {
 	for _, item := range data.Items[0].Items {
 		delete(item.V, "agentConfig")
 	}
+	uniqueItems := []*fieldvalue2.MFieldValue{}
+	keys := map[string]struct{}{}
+	for _, item := range data.Items[0].Items {
+		if _, ok := keys[item.V["id"].String()]; ok {
+			continue
+		}
+		uniqueItems = append(uniqueItems, item)
+		keys[item.V["id"].String()] = struct{}{}
+	}
+	data.Items[0].Items = uniqueItems
 	return map[string]interface{}{
-		"items": data.Items[0].Items,
+		"items": uniqueItems,
 	}, nil
 }
 
