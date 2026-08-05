@@ -105,6 +105,7 @@ func TestListConversationsCallsStudioServiceWithListPermission(t *testing.T) {
 			Page:     2,
 			PageSize: 30,
 			Status:   conversationapi.ConversationStatusArchived,
+			AgentID:  " agent-1 ",
 		},
 		conversationRequestMetadata{
 			iamAccessToken:  "user-access-token",
@@ -121,6 +122,7 @@ func TestListConversationsCallsStudioServiceWithListPermission(t *testing.T) {
 	assert.Equal(t, int32(2), studioClient.listRequest.GetPage())
 	assert.Equal(t, int32(30), studioClient.listRequest.GetPageSize())
 	assert.Equal(t, conversationapi.ConversationStatusArchived, studioClient.listRequest.GetStatus())
+	assert.Equal(t, "agent-1", studioClient.listRequest.GetAgentId())
 	assert.Equal(t, conversationsResource, iamClient.authorizeRequest.GetRequest().GetResource())
 	assert.Equal(t, listConversationAction, iamClient.authorizeRequest.GetRequest().GetAction())
 	assertAuthorizationMetadata(t, studioClient.metadata, conversationsResource, listConversationAction)
@@ -169,14 +171,20 @@ func TestConversationListRequestValidation(t *testing.T) {
 		{
 			name: "invalid status",
 			err: validateListConversationsRequest(&ListConversationsRequest{
-				Status: "deleted",
+				Status:  "deleted",
+				AgentID: "agent-1",
 			}),
 		},
 		{
 			name: "page size exceeds limit",
 			err: validateListConversationsRequest(&ListConversationsRequest{
 				PageSize: 101,
+				AgentID:  "agent-1",
 			}),
+		},
+		{
+			name: "agent id is required for conversation list",
+			err:  validateListConversationsRequest(&ListConversationsRequest{}),
 		},
 		{
 			name: "invalid conversation id",
@@ -248,6 +256,7 @@ func TestSendMessagePassesTrustedPermissionEnvelope(t *testing.T) {
 			Text:        "你好",
 		},
 		IdempotencyKey: "message-1",
+		AgentID:        " agent-1 ",
 	}
 
 	response, err := app.sendMessage(
@@ -271,9 +280,11 @@ func TestSendMessagePassesTrustedPermissionEnvelope(t *testing.T) {
 	assert.Equal(t, conversationRecordsResource, iamClient.authorizeRequest.GetRequest().GetResource())
 	assert.Equal(t, sendConversationAction, iamClient.authorizeRequest.GetRequest().GetAction())
 	require.Equal(t, 1, studioClient.calls)
+	assert.Equal(t, "agent-1", studioClient.request.GetAgentId())
 
 	requestValues := studioClient.metadata.Get(authorizationRequestMetadataKey)
 	decisionValues := studioClient.metadata.Get(authorizationDecisionMetadataKey)
+	assert.Equal(t, []string{"Bearer user-access-token"}, studioClient.metadata.Get("authorization"))
 	require.Len(t, requestValues, 1)
 	require.Len(t, decisionValues, 1)
 	forwardedRequest := new(iamapi.AuthorizeRequest)
@@ -309,6 +320,7 @@ func TestSendMessageRejectsDeniedGatewayDecision(t *testing.T) {
 		&SendMessageRequest{
 			Content:        &conversationapi.ConversationRecordContentEntity{Text: "你好"},
 			IdempotencyKey: "message-1",
+			AgentID:        "agent-1",
 		},
 		conversationRequestMetadata{
 			iamAccessToken:  "user-access-token",
@@ -320,6 +332,15 @@ func TestSendMessageRejectsDeniedGatewayDecision(t *testing.T) {
 
 	assert.True(t, kerr.IsForbidden(err))
 	assert.Zero(t, studioClient.calls)
+}
+
+func TestSendMessageRequiresAgentID(t *testing.T) {
+	err := validateSendMessageRequest(&SendMessageRequest{
+		Content:        &conversationapi.ConversationRecordContentEntity{Text: "你好"},
+		IdempotencyKey: "message-1",
+	})
+
+	assert.True(t, kerr.IsBadRequest(err))
 }
 
 func TestBearerToken(t *testing.T) {

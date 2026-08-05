@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	kerr "github.com/go-kratos/kratos/v2/errors"
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
@@ -22,6 +23,7 @@ const (
 	conversationRecordsResource = "conversationRecords"
 	listConversationAction      = "list"
 	sendConversationAction      = "send"
+	maxAgentIDRunes             = 128
 
 	authorizationRequestMetadataKey  = "x-pg-authorization-request-bin"
 	authorizationDecisionMetadataKey = "x-pg-authorization-decision-bin"
@@ -45,6 +47,7 @@ type ListConversationsRequest struct {
 	Page     int32  `json:"page"`
 	PageSize int32  `json:"pageSize"`
 	Status   string `json:"status"`
+	AgentID  string `json:"agentId"`
 }
 
 // ListConversationRecordsRequest 是 BFF 的会话历史消息查询请求。
@@ -56,10 +59,9 @@ type ListConversationRecordsRequest struct {
 
 // SendMessageRequest 是 BFF 的发送消息请求，身份和权限从 Authorization 恢复。
 type SendMessageRequest struct {
-	ConversationID string                                           `json:"conversationId"`
-	Title          string                                           `json:"title"`
 	Content        *conversationapi.ConversationRecordContentEntity `json:"content"`
 	IdempotencyKey string                                           `json:"idempotencyKey"`
+	AgentID        string                                           `json:"agentId"`
 }
 
 type conversationRequestMetadata struct {
@@ -115,6 +117,7 @@ func (c *Conversation) listConversations(
 			Page:     req.Page,
 			PageSize: req.PageSize,
 			Status:   req.Status,
+			AgentId:  strings.TrimSpace(req.AgentID),
 		},
 	)
 }
@@ -193,13 +196,17 @@ func (c *Conversation) sendMessage(
 	if err != nil {
 		return nil, err
 	}
+	studioContext = metadata.AppendToOutgoingContext(
+		studioContext,
+		"authorization",
+		"Bearer "+strings.TrimSpace(requestMetadata.iamAccessToken),
+	)
 	return c.StudioConversationClient.SendMessage(
 		studioContext,
 		&conversationapi.SendMessageRequest{
-			ConversationId: strings.TrimSpace(req.ConversationID),
-			Title:          req.Title,
 			Content:        req.Content,
 			IdempotencyKey: req.IdempotencyKey,
+			AgentId:        strings.TrimSpace(req.AgentID),
 		},
 	)
 }
@@ -274,6 +281,10 @@ func validateListConversationsRequest(req *ListConversationsRequest) error {
 		return kerr.BadRequest("INVALID_PAGE", "page 不能小于 0")
 	case req.PageSize < 0 || req.PageSize > 100:
 		return kerr.BadRequest("INVALID_PAGE_SIZE", "pageSize 必须在 0 到 100 之间")
+	case strings.TrimSpace(req.AgentID) == "":
+		return kerr.BadRequest("AGENT_ID_REQUIRED", "agentId 不能为空")
+	case utf8.RuneCountInString(strings.TrimSpace(req.AgentID)) > maxAgentIDRunes:
+		return kerr.BadRequest("INVALID_AGENT_ID", "agentId 不能超过 128 个字符")
 	case req.Status != "" &&
 		req.Status != conversationapi.ConversationStatusUnspecified &&
 		req.Status != conversationapi.ConversationStatusActive &&
@@ -315,9 +326,10 @@ func validateSendMessageRequest(req *SendMessageRequest) error {
 		return kerr.BadRequest("REQUEST_REQUIRED", "请求不能为空")
 	case req.Content == nil:
 		return kerr.BadRequest("CONTENT_REQUIRED", "content 不能为空")
-	case strings.TrimSpace(req.ConversationID) != "" &&
-		!validConversationID(strings.TrimSpace(req.ConversationID)):
-		return kerr.BadRequest("INVALID_CONVERSATION_ID", "conversationId 无效")
+	case strings.TrimSpace(req.AgentID) == "":
+		return kerr.BadRequest("AGENT_ID_REQUIRED", "agentId 不能为空")
+	case utf8.RuneCountInString(strings.TrimSpace(req.AgentID)) > maxAgentIDRunes:
+		return kerr.BadRequest("INVALID_AGENT_ID", "agentId 不能超过 128 个字符")
 	case strings.TrimSpace(req.IdempotencyKey) == "":
 		return kerr.BadRequest("IDEMPOTENCY_KEY_REQUIRED", "idempotencyKey 不能为空")
 	default:
