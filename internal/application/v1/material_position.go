@@ -143,7 +143,6 @@ func (m *MaterialPositions) MaterialDetail(ctx Context) (any, error) {
 }
 
 func (m *MaterialPositions) categories(ctx Context, posCode string, reqBuilder func(*opmapi.PlaceCategoriesRequest)) (interface{}, error) {
-
 	cp := cparam.FromContext(ctx)
 	if cp == nil {
 		return nil, ierr.InvalidArgument("parse common params failed", "解析公共请求参数发生错误")

@@ -8,6 +8,7 @@ import (
 )
 
 var ProviderSet = wire.NewSet(
+	wire.Struct(new(v1.ExportAgentService), "*"),
 	wire.Struct(new(v1.MaterialPositions), "*"),
 	wire.Struct(new(v1.Example), "*"),
 	wire.Struct(new(v1.Account), "*"),

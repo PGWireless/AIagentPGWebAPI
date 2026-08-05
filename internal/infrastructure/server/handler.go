@@ -26,6 +26,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/cparam"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/iambridge"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/render"
 )
@@ -135,7 +136,13 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 
 	return
 }
+func GRPCCommonParams(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		mCtx := cparam.GRPCCommonParams(r.Context())
 
+		next.ServeHTTP(rw, r.WithContext(mCtx))
+	})
+}
 func HandlerFunc(handler interface{}) khttp.HandlerFunc {
 	setSpanToRsp := func(ctx khttp.Context) {
 		span := trace.SpanFromContext(ctx)

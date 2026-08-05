@@ -21,6 +21,7 @@ import (
 
 func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(), error) {
 	http := bootstrap.Http
+	app := bootstrap.App
 	config := bootstrap.Trace
 	tracerProvider := trace.NewTracerProvider(config)
 	params := bootstrap.Params
@@ -47,16 +48,20 @@ func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(),
 		Handler:   handler,
 		IPLocator: locator,
 	}
-	routerDefines := &application.RouterDefines{
-		E:                 example,
-		Account:           account,
-		Conversation:      conversation,
+	exportAgentService := &v1.ExportAgentService{
 		MaterialPositions: materialPositions,
 	}
+	routerDefines := &application.RouterDefines{
+		E:                  example,
+		Account:            account,
+		Conversation:       conversation,
+		MaterialPositions:  materialPositions,
+		ExportAgentService: exportAgentService,
+	}
 	httpServerLogConfig := bootstrap.HTTPLog
-	httpServer, cleanup2 := server.NewHttpServer(http, logger, tracerProvider, routerDefines, httpServerLogConfig)
-	app := newApp(logger, httpServer)
-	return app, func() {
+	httpServer, cleanup2 := server.NewHttpServer(http, app, logger, tracerProvider, routerDefines, httpServerLogConfig)
+	kratosApp := newApp(logger, httpServer)
+	return kratosApp, func() {
 		cleanup2()
 		cleanup()
 	}, nil
