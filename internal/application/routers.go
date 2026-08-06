@@ -23,12 +23,14 @@ type RouterDefines struct {
 	Conversation       *v1app.Conversation
 	MaterialPositions  *v1app.MaterialPositions
 	ExportAgentService *v1app.ExportAgentService
+	SSE                *v1app.SSEService
 }
 
 func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
 	v1 := r.Group("/v1", server.GRPCCommonParams)
 	{
 		{
+			rd.SSE.Routes(v1)
 			rd.E.Routes(v1)
 			rd.Account.Routes(v1)
 			rd.Conversation.Routes(v1)

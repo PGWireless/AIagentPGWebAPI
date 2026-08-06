@@ -20,6 +20,7 @@ import (
 	klog "github.com/pinguo-icc/kratos-library/v2/log"
 	opmapi "github.com/pinguo-icc/operational-materials-v2-svc/api"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
+	agentapi "github.com/pinguo-icc/smart-photo-studio-svc/api/agent"
 	conversationapi "github.com/pinguo-icc/smart-photo-studio-svc/api/conversation"
 	ucapi "github.com/pinguo-icc/usercenter-svc/api"
 	"go.opentelemetry.io/otel/trace"
@@ -40,6 +41,7 @@ type Handler struct {
 	IAMSessionClient         iamapi.AuthenticationServiceClient
 	IAMTenantAccessClient    iamapi.TenantIdentityAccessServiceClient
 	StudioConversationClient conversationapi.ConversationServiceClient
+	StudioAgentClient        agentapi.AgentServiceClient
 	MaterialPositionsClient  opmapi.MaterialPositionsClient
 	MaterialServiceClient    opmapi.MaterialServiceClient
 	IAMServiceID             string
@@ -125,6 +127,7 @@ func NewHandler(c *conf.Params, logger log.Logger, traceProvider trace.TracerPro
 		IAMSessionClient:         iamapi.NewAuthenticationServiceClient(iamConn),
 		IAMTenantAccessClient:    iamapi.NewTenantIdentityAccessServiceClient(iamConn),
 		StudioConversationClient: conversationapi.NewConversationServiceClient(studioConn),
+		StudioAgentClient:        agentapi.NewAgentServiceClient(studioConn),
 		MaterialPositionsClient:  opmapi.NewMaterialPositionsClient(opsMaterialConn),
 		MaterialServiceClient:    opmapi.NewMaterialServiceClient(opsMaterialConn),
 		IAMServiceID:             c.IAMServiceID,

@@ -10,12 +10,12 @@ require (
 	github.com/gorilla/handlers v1.5.1
 	github.com/gorilla/mux v1.8.1
 	github.com/pinguo-icc/field-definitions v1.70.0
-	github.com/pinguo-icc/go-base/v2 v2.13.5
+	github.com/pinguo-icc/go-base/v2 v2.13.7
 	github.com/pinguo-icc/kratos-library/v2 v2.6.12
-	github.com/pinguo-icc/operational-basic-svc v1.70.0
+	github.com/pinguo-icc/operational-basic-svc v1.85.4
 	github.com/pinguo-icc/operational-materials-v2-svc v1.80.0
 	github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260805014826-5daf2a80d14d
-	github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260806024113-718e9f17d7f0
+	github.com/pinguo-icc/smart-photo-studio-svc v1.0.2-0.20260806041019-a62b7c9ef9a2
 	github.com/pinguo-icc/usercenter-svc v1.79.2
 	github.com/stretchr/testify v1.10.0
 	go.opentelemetry.io/otel v1.34.0
@@ -102,3 +102,5 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	k8s.io/apimachinery v0.29.1 // indirect
 )
+
+//replace github.com/pinguo-icc/smart-photo-studio-svc => ../smart-photo-studio-svc

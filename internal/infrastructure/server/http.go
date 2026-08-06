@@ -160,9 +160,7 @@ func commonParamDataEnv(env string) string {
 
 func cors() khttp.FilterFunc {
 	return handlers.CORS(
-		handlers.AllowedOriginValidator(func(s string) bool {
-			return strings.Contains(s, "camera360.com")
-		}),
+		handlers.AllowedOriginValidator(func(_ string) bool { return true }),
 		handlers.AllowedMethods([]string{"GET", "POST", "HEAD", "PUT", "PATCH", "DELETE"}),
 		handlers.AllowCredentials(),
 		handlers.AllowedHeaders([]string{

@@ -9,8 +9,8 @@ maxmind:
   dbFilePath: "/geoip/GeoIP2-Country.mmdb"
 params:
   userCenterSvcAddr: dns:///usercenter-svc.usercenter:9000
-  iamSvcAddr: dns:///smart-photo-studio-iam-svc.smart-photo-studio-iam-svc-namespace:9000
-  smartPhotoStudioSvcAddr: dns:///smart-photo-studio-svc.smart-photo-studio-svc-namespace:9000
+  iamSvcAddr: dns:///smart-photo-studio-iam-svc.smart-photo-studio:9000
+  smartPhotoStudioSvcAddr: dns:///smart-photo-studio-svc.smart-photo-studio:9000
   opsMaterialSvcAddr: dns:///operational-materials-v2.operation-placing-system:9000
   iamServiceID: smart-photo-studio-bff
 trace:
