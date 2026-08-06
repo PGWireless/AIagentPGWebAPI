@@ -387,6 +387,8 @@ github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260805060213-9f0952034d1
 github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260805060213-9f0952034d15/go.mod h1:ONdFiYnPwV6xOHSvPrwYY5+qGHGGBoYzbX9Orl9QQPs=
 github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260805090418-105b2975c266 h1:Chcn0Z/KdQ0G8fmdUBCnQQtuMmM0ZXLRFzxlysLBh4A=
 github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260805090418-105b2975c266/go.mod h1:sXof6JctJ3fj7uu2f4EeK4h6mJY/QPdiobT8wXpB0y8=
+github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260806024113-718e9f17d7f0 h1:unFljBDf3ZAauyOkD7SON+KyWJDuEQx3AaSYOQrc1bM=
+github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260806024113-718e9f17d7f0/go.mod h1:sXof6JctJ3fj7uu2f4EeK4h6mJY/QPdiobT8wXpB0y8=
 github.com/pinguo-icc/usercenter-svc v1.79.2 h1:IwT43SJWWOXc+ndht6u1Y8pc5mIehzYX7pkJNnL2o8I=
 github.com/pinguo-icc/usercenter-svc v1.79.2/go.mod h1:f+Rcdj0GqIVLDOd0QM/Fi65wuxBizaX1WlcYn2X9lQk=
 github.com/pkg/diff v0.0.0-20210226163009-20ebb0f2a09e/go.mod h1:pJLUxLENpZxwdsKMEsNbx1VGcRFpLqf3715MtcvvzbA=

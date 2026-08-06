@@ -15,7 +15,7 @@ require (
 	github.com/pinguo-icc/operational-basic-svc v1.70.0
 	github.com/pinguo-icc/operational-materials-v2-svc v1.80.0
 	github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260805014826-5daf2a80d14d
-	github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260805090418-105b2975c266
+	github.com/pinguo-icc/smart-photo-studio-svc v1.0.1-0.20260806024113-718e9f17d7f0
 	github.com/pinguo-icc/usercenter-svc v1.79.2
 	github.com/stretchr/testify v1.10.0
 	go.opentelemetry.io/otel v1.34.0

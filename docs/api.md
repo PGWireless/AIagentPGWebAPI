@@ -2,7 +2,7 @@
 
 本文档覆盖当前服务实际注册的全部 9 条 HTTP 路由。对外接口由 BFF 手工注册，账号和会话数据通过内部 gRPC 服务获取。
 
-> 最后更新：2026-08-05
+> 最后更新：2026-08-06
 >
 > 路由基准：当前工作区源码及 `go.mod` 锁定的下游 protobuf 定义。
 >
@@ -20,7 +20,7 @@
 | 5 | POST | `/v1/account/login/verify-code` | 手机验证码登录并选择租户 | 否 |
 | 6 | POST | `/v1/conversations/list` | 查询会话列表 | Bearer Token |
 | 7 | POST | `/v1/conversations/messages/history` | 查询会话历史消息 | Bearer Token |
-| 8 | POST | `/v1/conversations/messages/send` | 创建会话并发送首条消息 | Bearer Token |
+| 8 | POST | `/v1/conversations/messages/send` | 向已有会话发送消息，或创建会话并发送首条消息 | Bearer Token |
 
 ## 通用约定
 
@@ -698,11 +698,11 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/history' \
 
 ---
 
-## 8. 创建会话并发送首条消息
+## 8. 发送消息
 
 **POST** `/v1/conversations/messages/send`
 
-说明：每次调用均创建新会话并写入首条消息，会话标题由服务端根据首条消息生成。
+说明：传入 `conversationId` 时向已有会话追加消息；不传或传空字符串时创建新会话并写入首条消息。新会话标题由服务端根据首条消息生成。
 
 - `idempotencyKey` 用于保证客户端重试不会重复写入消息。
 - IAM 可能根据字段规则对响应中的对象引用等字段进行脱敏。
@@ -713,6 +713,7 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/history' \
 
 | 参数名 | 类型 | 是否必填 | 说明 |
 |---|---|---|---|
+| `conversationId` | string | 否 | 目标会话 ID，非空时必须是 24 位十六进制字符串；为空时创建新会话 |
 | `content` | ConversationRecordContentEntity | 是 | 消息内容 |
 | `idempotencyKey` | string | 是 | 去除空格后不能为空，最多 128 个 Unicode 字符 |
 | `agentId` | string | 是 | 处理该会话的智能体标识，去除首尾空格后不能为空，最多 128 个 Unicode 字符 |
@@ -734,10 +735,11 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
   }'
 ```
 
-发送带附件消息请求示例：
+向已有会话发送带附件消息请求示例：
 
 ```json
 {
+  "conversationId": "688b5fd843b48d40ac0c9f01",
   "content": {
     "contentType": "mixed",
     "text": "原图在附件中",
@@ -813,13 +815,14 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `conversation` | ConversationEntity | 发送成功后的会话 |
-| `record` | ConversationRecordEntity | 本次创建或由幂等键命中的消息记录 |
+| `conversation` | ConversationEntity | 追加消息的已有会话，或本次创建的新会话 |
+| `record` | ConversationRecordEntity | 本次写入或由幂等键命中的消息记录 |
 
 接口特有错误：
 
 | HTTP 状态码 | 触发条件 | message |
 |---|---|---|
+| 400 | `conversationId` 非空且不是 24 位十六进制字符串 | `conversationId 无效` |
 | 400 | `content` 缺失 | `content 不能为空` |
 | 400 | `agentId` 为空 | `agentId 不能为空` |
 | 400 | `agentId` 超过 128 字符 | `agentId 不能超过 128 个字符` |
@@ -833,12 +836,13 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 | 400 | `mixed` 类型的正文和附件都为空 | `message content must not be empty` |
 | 400 | 附件必填字段为空 | `attachmentId, name, mimeType and objectRef are required` |
 | 400 | 附件 `size < 0` | `attachment.size must not be negative` |
+| 404 | `conversationId` 对应会话不存在或对当前主体不可见 | 下游通常返回 `conversation not found` |
 
 此外可能返回“会话接口通用错误”一节中的认证、权限和依赖错误。
 
 ### 幂等行为
 
-同一访问上下文中重复提交相同 `idempotencyKey` 时，下游服务应返回首次写入的会话和消息记录，而不是创建重复消息。客户端重试时必须复用原幂等键，不要生成新键。
+同一访问上下文中重复提交相同 `idempotencyKey` 时，下游服务应返回首次写入的会话和消息记录，而不是创建或追加重复消息。客户端重试时必须复用原幂等键，并保持 `conversationId` 不变。
 
 ---
 
@@ -869,6 +873,6 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 3. 会话接口只发送登录响应中的 Bearer Token；不要增加 `userToken`、`userId`、`tenantId`、`permission` Header，也不要在请求体重复传权限结构。
 4. 历史消息使用 `nextBeforeSequence` 游标向前翻页，不要将它当成页码。
 5. 发送消息重试时复用 `idempotencyKey`。
-6. 查询会话列表和创建会话时必须传入同一个业务场景对应的 `agentId`。
+6. 查询会话列表、创建会话和向已有会话发送消息时必须传入同一个业务场景对应的 `agentId`。
 7. 前端解析 protobuf 响应时，应将 `sequence`、`unreadCount`、`nextBeforeSequence` 等 `int64` 字段按字符串处理，避免 JavaScript 精度丢失。
 8. `loginContext.authorization.accessToken`、手机号和附件对象引用属于敏感信息，日志和埋点必须脱敏。
