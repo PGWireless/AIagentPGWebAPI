@@ -59,6 +59,7 @@ type ListConversationRecordsRequest struct {
 
 // SendMessageRequest 是 BFF 的发送消息请求，身份和权限从 Authorization 恢复。
 type SendMessageRequest struct {
+	ConversationID string                                           `json:"conversationId"`
 	Content        *conversationapi.ConversationRecordContentEntity `json:"content"`
 	IdempotencyKey string                                           `json:"idempotencyKey"`
 	AgentID        string                                           `json:"agentId"`
@@ -204,6 +205,7 @@ func (c *Conversation) sendMessage(
 	return c.StudioConversationClient.SendMessage(
 		studioContext,
 		&conversationapi.SendMessageRequest{
+			ConversationId: strings.TrimSpace(req.ConversationID),
 			Content:        req.Content,
 			IdempotencyKey: req.IdempotencyKey,
 			AgentId:        strings.TrimSpace(req.AgentID),
@@ -330,6 +332,9 @@ func validateSendMessageRequest(req *SendMessageRequest) error {
 		return kerr.BadRequest("INVALID_AGENT_ID", "agentId 不能超过 128 个字符")
 	case strings.TrimSpace(req.IdempotencyKey) == "":
 		return kerr.BadRequest("IDEMPOTENCY_KEY_REQUIRED", "idempotencyKey 不能为空")
+	case strings.TrimSpace(req.ConversationID) != "" &&
+		!validConversationID(strings.TrimSpace(req.ConversationID)):
+		return kerr.BadRequest("INVALID_CONVERSATION_ID", "conversationId 无效")
 	default:
 		return nil
 	}

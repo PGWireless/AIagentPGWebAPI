@@ -251,6 +251,7 @@ func TestSendMessagePassesTrustedPermissionEnvelope(t *testing.T) {
 		IAMServiceID:             "smart-photo-studio-bff",
 	}}
 	request := &SendMessageRequest{
+		ConversationID: " 507f1f77bcf86cd799439011 ",
 		Content: &conversationapi.ConversationRecordContentEntity{
 			ContentType: "text",
 			Text:        "你好",
@@ -281,6 +282,7 @@ func TestSendMessagePassesTrustedPermissionEnvelope(t *testing.T) {
 	assert.Equal(t, sendConversationAction, iamClient.authorizeRequest.GetRequest().GetAction())
 	require.Equal(t, 1, studioClient.calls)
 	assert.Equal(t, "agent-1", studioClient.request.GetAgentId())
+	assert.Equal(t, "507f1f77bcf86cd799439011", studioClient.request.GetConversationId())
 
 	requestValues := studioClient.metadata.Get(authorizationRequestMetadataKey)
 	decisionValues := studioClient.metadata.Get(authorizationDecisionMetadataKey)
@@ -338,6 +340,17 @@ func TestSendMessageRequiresAgentID(t *testing.T) {
 	err := validateSendMessageRequest(&SendMessageRequest{
 		Content:        &conversationapi.ConversationRecordContentEntity{Text: "你好"},
 		IdempotencyKey: "message-1",
+	})
+
+	assert.True(t, kerr.IsBadRequest(err))
+}
+
+func TestSendMessageRejectsInvalidConversationID(t *testing.T) {
+	err := validateSendMessageRequest(&SendMessageRequest{
+		ConversationID: "invalid",
+		Content:        &conversationapi.ConversationRecordContentEntity{Text: "你好"},
+		IdempotencyKey: "message-1",
+		AgentID:        "agent-1",
 	})
 
 	assert.True(t, kerr.IsBadRequest(err))
