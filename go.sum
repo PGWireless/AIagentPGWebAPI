@@ -383,6 +383,8 @@ github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260805014826-5daf2a80d
 github.com/pinguo-icc/smart-photo-studio-iam-svc v0.0.0-20260805014826-5daf2a80d14d/go.mod h1:6B3LX474pGpJO+6PaIpJ/6e7u19KzNF4NL4aqFl1C4Q=
 github.com/pinguo-icc/smart-photo-studio-svc v1.0.2-0.20260806041019-a62b7c9ef9a2 h1:aOBgYDOY/MN8M3eS7pXEhERvPBnypFr2JIwwHyl26NY=
 github.com/pinguo-icc/smart-photo-studio-svc v1.0.2-0.20260806041019-a62b7c9ef9a2/go.mod h1:qTNMuhBRIwqFdXLc4YESoJPoxWEWTdqNS9WJkApbSSg=
+github.com/pinguo-icc/smart-photo-studio-svc v1.88.0 h1:Ng4vi5ZylBfth+QR8AaSQ2ncenpyJumkdrEjkBY4ir4=
+github.com/pinguo-icc/smart-photo-studio-svc v1.88.0/go.mod h1:vn2T1c2AuG4BFJNLMdezh0s+c7e8Qs4YDDeh4gcCM50=
 github.com/pinguo-icc/usercenter-svc v1.79.2 h1:IwT43SJWWOXc+ndht6u1Y8pc5mIehzYX7pkJNnL2o8I=
 github.com/pinguo-icc/usercenter-svc v1.79.2/go.mod h1:f+Rcdj0GqIVLDOd0QM/Fi65wuxBizaX1WlcYn2X9lQk=
 github.com/pkg/diff v0.0.0-20210226163009-20ebb0f2a09e/go.mod h1:pJLUxLENpZxwdsKMEsNbx1VGcRFpLqf3715MtcvvzbA=
