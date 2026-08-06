@@ -16,7 +16,7 @@ MOBILE = "17761257515"
 VERIFY_CODE = "6389"
 COUNTRY_CODE = "86"
 TENANT_ID = os.environ.get("TENANT_ID", "").strip()
-AGENT_ID = os.environ.get("AGENT_ID", "agentId-test").strip()
+AGENT_ID = os.environ.get("AGENT_ID", "employee-assistant").strip()
 TEST_MESSAGE = os.environ.get("TEST_MESSAGE", "API flow test message")
 HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", "15"))
 RUN_ID = f"api-flow-{time.strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
@@ -174,8 +174,9 @@ def run_flow() -> None:
     )
     print(f"INFO: active conversations: {len(conversations)}")
 
-    #idempotency_key = f"{RUN_ID}-message"
-    idempotency_key = f"idempotency_key-message"
+    idempotency_key = f"{RUN_ID}-message"
+    print(f"INFO: idempotency_key: {idempotency_key}")
+    # idempotency_key = f"idempotency_key-message"
     send_payload = {
         "content": {
             "contentType": "text",
