@@ -16,4 +16,5 @@ var ProviderSet = wire.NewSet(
 	wire.Struct(new(RouterDefines), "*"),
 	// NewApp,
 	wire.Bind(new(server.Register), new(*RouterDefines)),
+	v1.NewSSEService,
 )

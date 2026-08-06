@@ -52,12 +52,14 @@ func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(),
 		Handler:           handler,
 		MaterialPositions: materialPositions,
 	}
+	sseService := v1.NewSSEService()
 	routerDefines := &application.RouterDefines{
 		E:                  example,
 		Account:            account,
 		Conversation:       conversation,
 		MaterialPositions:  materialPositions,
 		ExportAgentService: exportAgentService,
+		SSE:                sseService,
 	}
 	httpServerLogConfig := bootstrap.HTTPLog
 	httpServer, cleanup2 := server.NewHttpServer(app, http, logger, tracerProvider, routerDefines, httpServerLogConfig)
