@@ -1,8 +1,8 @@
 # 智能影楼 BFF API 文档
 
-本文档覆盖当前服务实际注册的全部 9 条 HTTP 路由。对外接口由 BFF 手工注册，账号和会话数据通过内部 gRPC 服务获取。
+本文档覆盖当前服务实际注册的全部 10 条 HTTP 路由。对外接口由 BFF 手工注册，账号和会话数据通过内部 gRPC 服务获取。
 
-> 最后更新：2026-08-06
+> 最后更新：2026-08-08
 >
 > 路由基准：当前工作区源码及 `go.mod` 锁定的下游 protobuf 定义。
 >
@@ -19,8 +19,9 @@
 | 4 | GET | `/v1/account/login/tenants` | 查询手机号可登录的租户 | 否 |
 | 5 | POST | `/v1/account/login/verify-code` | 手机验证码登录并选择租户 | 否 |
 | 6 | POST | `/v1/conversations/list` | 查询会话列表 | Bearer Token |
-| 7 | POST | `/v1/conversations/messages/history` | 查询会话历史消息 | Bearer Token |
-| 8 | POST | `/v1/conversations/messages/send` | 向已有会话发送消息，或创建会话并发送首条消息 | Bearer Token |
+| 7 | GET | `/v1/conversations/{conversationId}` | 查询会话详情 | Bearer Token |
+| 8 | POST | `/v1/conversations/messages/history` | 查询会话历史消息 | Bearer Token |
+| 9 | POST | `/v1/conversations/messages/send` | 向已有会话发送消息，或创建会话并发送首条消息 | Bearer Token |
 
 ## 通用约定
 
@@ -114,6 +115,7 @@ BFF 会从该 Bearer 凭证恢复 IAM 会话、主体链和租户选择，再由
 | 接口 | resource | action |
 |---|---|---|
 | 查询会话列表 | `conversations` | `list` |
+| 查询会话详情 | `conversations` | `get` |
 | 查询历史消息 | `conversationRecords` | `list` |
 | 发送消息 | `conversationRecords` | `send` |
 
@@ -611,7 +613,80 @@ curl -X POST '{BASE_URL}/v1/conversations/list' \
 
 ---
 
-## 7. 查询会话历史消息
+## 7. 查询会话详情
+
+**GET** `/v1/conversations/{conversationId}`
+
+说明：通过会话 ID 查询当前租户、当前生效主体在指定组织范围内可见的会话详情。IAM 可能根据字段规则对响应进行脱敏。
+
+权限标识：`conversations:get`
+
+路径参数：
+
+| 参数名 | 类型 | 是否必填 | 说明 |
+|---|---|---|---|
+| `conversationId` | string | 是 | 24 位十六进制 MongoDB ObjectID |
+
+请求示例：
+
+```bash
+curl '{BASE_URL}/v1/conversations/688b5fd843b48d40ac0c9f01' \
+  -H 'Authorization: Bearer <loginContext.authorization.accessToken>' \
+  -H 'X-Request-Id: req-20260808-001'
+```
+
+成功响应示例：
+
+```json
+{
+  "conversation": {
+    "id": "688b5fd843b48d40ac0c9f01",
+    "title": "产品精修需求",
+    "status": "active",
+    "participants": [
+      {
+        "principalId": "principal_user_001",
+        "principalType": "user",
+        "displayName": "示例用户",
+        "avatarRef": ""
+      }
+    ],
+    "lastRecord": {
+      "recordId": "688b60b943b48d40ac0c9f02",
+      "sequence": "12",
+      "recordType": "message",
+      "senderType": "agent",
+      "senderId": "agent_001",
+      "preview": "已收到您的精修需求",
+      "createdAt": "2026-07-31T08:30:00Z"
+    },
+    "unreadCount": "1",
+    "createdAt": "2026-07-31T08:00:00Z",
+    "updatedAt": "2026-07-31T08:30:00Z",
+    "agentId": "agent_001"
+  }
+}
+```
+
+返回字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `conversation` | ConversationEntity | 当前主体可见的会话详情 |
+
+接口特有错误：
+
+| HTTP 状态码 | 触发条件 | message |
+|---|---|---|
+| 400 | `conversationId` 为空 | `conversationId 不能为空` |
+| 400 | `conversationId` 不是 24 位十六进制字符串 | `conversationId 无效` |
+| 404 | 会话不存在或对当前主体不可见 | 下游通常返回 `conversation not found` |
+
+此外可能返回“会话接口通用错误”一节中的认证、权限和依赖错误。
+
+---
+
+## 8. 查询会话历史消息
 
 **POST** `/v1/conversations/messages/history`
 
@@ -698,7 +773,7 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/history' \
 
 ---
 
-## 8. 发送消息
+## 9. 发送消息
 
 **POST** `/v1/conversations/messages/send`
 
@@ -861,7 +936,7 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 | HTTP 状态码 | 触发条件 | message |
 |---|---|---|
 | 401 | IAM 未返回可信访问上下文 | `IAM 未返回可信访问上下文` |
-| 403 | IAM 决策不是 `allowed`/`masked`，范围无效或决策已过期 | 按接口分别为 `无权查询会话列表`、`无权查询会话历史消息`、`无权发送会话消息` |
+| 403 | IAM 决策不是 `allowed`/`masked`，范围无效或决策已过期 | 按接口分别为 `无权查询会话列表`、`无权查询会话详情`、`无权查询会话历史消息`、`无权发送会话消息` |
 | 500 | 权限请求或决策无法序列化 | `权限上下文序列化失败` |
 | 503 | 服务端未配置 IAM 服务标识 | `IAM 服务标识未配置` |
 | 450/5xx | IAM、usercenter-svc 或 smart-photo-studio-svc 返回其他错误 | 透传下游错误消息 |
