@@ -10,12 +10,13 @@ import (
 	kerr "github.com/go-kratos/kratos/v2/errors"
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/google/uuid"
-	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 	iamapi "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam"
 	conversationapi "github.com/pinguo-icc/smart-photo-studio-svc/api/conversation"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 )
 
 const (
