@@ -5,9 +5,11 @@ import (
 
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/pinguo-icc/field-definitions/pkg/fieldvalue2"
+	"github.com/pinguo-icc/go-base/v2/ierr"
 	opmapi "github.com/pinguo-icc/operational-materials-v2-svc/api"
 	agentapi "github.com/pinguo-icc/smart-photo-studio-svc/api/agent"
 
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 )
 
@@ -24,6 +26,22 @@ func (c *ExportAgentService) Routes(r *khttp.Router) {
 	conversations.GET("/categories", server.HandlerFunc(c.Categories))
 	conversations.GET("/agents", server.HandlerFunc(c.Agents))
 	conversations.GET("/feature-tags", server.HandlerFunc(c.FeatureTags))
+	conversations.GET("/{id}/detail", server.HandlerFunc(c.GetAgent))
+}
+
+func (c *ExportAgentService) GetAgent(ctx Context) (interface{}, error) {
+	id := ctx.Vars().Get("id")
+	res, err := c.MaterialPositionsClient.MaterialDetail(ctx, &opmapi.MaterialDetailRequest{
+		Scope: conf.Scope,
+		Ids:   []string{id},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(res.Materials) == 0 {
+		return nil, ierr.ErrNotfound
+	}
+	return res.Materials[0], nil
 }
 
 // FeatureTags 返回所有专家 Agent 的 featureTags。

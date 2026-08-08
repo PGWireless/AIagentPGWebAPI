@@ -10,6 +10,7 @@ import (
 )
 
 const AppEnv = "prod"
+const Scope = "smartPhotoStudio"
 
 type SupportScopeEnvs struct {
 }
