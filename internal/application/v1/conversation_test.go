@@ -48,12 +48,27 @@ func (f *fakeTenantAccessClient) Authorize(
 type fakeStudioConversationClient struct {
 	conversationapi.ConversationServiceClient
 	request               *conversationapi.SendMessageRequest
+	getRequest            *conversationapi.GetConversationRequest
 	listRequest           *conversationapi.ListConversationsRequest
 	listRecordsRequest    *conversationapi.ListConversationRecordsRequest
 	metadata              metadata.MD
 	calls                 int
+	getCalls              int
 	listCalls             int
 	listConversationCalls int
+}
+
+func (f *fakeStudioConversationClient) GetConversation(
+	ctx context.Context,
+	request *conversationapi.GetConversationRequest,
+	_ ...grpc.CallOption,
+) (*conversationapi.GetConversationResponse, error) {
+	f.getCalls++
+	f.getRequest = request
+	f.metadata, _ = metadata.FromOutgoingContext(ctx)
+	return &conversationapi.GetConversationResponse{
+		Conversation: &conversationapi.ConversationEntity{Id: "conversation-1"},
+	}, nil
 }
 
 func (f *fakeStudioConversationClient) ListConversations(
@@ -126,6 +141,47 @@ func TestListConversationsCallsStudioServiceWithListPermission(t *testing.T) {
 	assert.Equal(t, conversationsResource, iamClient.authorizeRequest.GetRequest().GetResource())
 	assert.Equal(t, listConversationAction, iamClient.authorizeRequest.GetRequest().GetAction())
 	assertAuthorizationMetadata(t, studioClient.metadata, conversationsResource, listConversationAction)
+}
+
+func TestGetConversationCallsStudioServiceWithGetPermission(t *testing.T) {
+	app, iamClient, studioClient := authorizedConversation(t)
+
+	response, err := app.getConversation(
+		context.Background(),
+		&GetConversationRequest{ConversationID: " 507f1f77bcf86cd799439011 "},
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+			traceID:         "trace-1",
+		},
+	)
+
+	require.NoError(t, err)
+	assert.Equal(t, "conversation-1", response.GetConversation().GetId())
+	require.Equal(t, 1, studioClient.getCalls)
+	assert.Equal(t, "507f1f77bcf86cd799439011", studioClient.getRequest.GetConversationId())
+	assert.Equal(t, conversationsResource, iamClient.authorizeRequest.GetRequest().GetResource())
+	assert.Equal(t, getConversationAction, iamClient.authorizeRequest.GetRequest().GetAction())
+	assertAuthorizationMetadata(t, studioClient.metadata, conversationsResource, getConversationAction)
+}
+
+func TestGetConversationRequestValidation(t *testing.T) {
+	tests := []struct {
+		name string
+		req  *GetConversationRequest
+	}{
+		{name: "request is required"},
+		{name: "conversation id is required", req: &GetConversationRequest{}},
+		{name: "conversation id is invalid", req: &GetConversationRequest{ConversationID: "invalid"}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.True(t, kerr.IsBadRequest(validateGetConversationRequest(test.req)))
+		})
+	}
 }
 
 func TestListConversationRecordsCallsStudioServiceWithListPermission(t *testing.T) {

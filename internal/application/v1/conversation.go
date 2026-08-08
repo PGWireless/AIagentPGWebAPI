@@ -21,6 +21,7 @@ import (
 const (
 	conversationsResource       = "conversations"
 	conversationRecordsResource = "conversationRecords"
+	getConversationAction       = "get"
 	listConversationAction      = "list"
 	sendConversationAction      = "send"
 	maxAgentIDRunes             = 128
@@ -37,9 +38,15 @@ type Conversation struct {
 // Routes 注册会话相关路由。
 func (c *Conversation) Routes(r *khttp.Router) {
 	conversations := r.Group("/conversations")
+	conversations.GET("/{conversationId}", server.HandlerWithInput(c.GetConversation))
 	conversations.POST("/list", server.HandlerWithInput(c.ListConversations))
 	conversations.POST("/messages/history", server.HandlerWithInput(c.ListConversationRecords))
 	conversations.POST("/messages/send", server.HandlerWithInput(c.SendMessage))
+}
+
+// GetConversationRequest 是 BFF 的会话详情查询请求。
+type GetConversationRequest struct {
+	ConversationID string `json:"conversationId"`
 }
 
 // ListConversationsRequest 是 BFF 的会话列表查询请求。
@@ -78,6 +85,46 @@ type studioAuthorization struct {
 	resource      string
 	action        string
 	deniedMessage string
+}
+
+// GetConversation 完成 IAM 上下文解析、网关预鉴权，再查询会话详情。
+func (c *Conversation) GetConversation(
+	ctx Context,
+	req *GetConversationRequest,
+) (any, error) {
+	requestMetadata, err := extractConversationRequestMetadata(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.getConversation(ctx, req, requestMetadata)
+}
+
+func (c *Conversation) getConversation(
+	ctx context.Context,
+	req *GetConversationRequest,
+	requestMetadata conversationRequestMetadata,
+) (*conversationapi.GetConversationResponse, error) {
+	if err := validateGetConversationRequest(req); err != nil {
+		return nil, err
+	}
+	studioContext, err := c.authorizedStudioContext(
+		ctx,
+		studioAuthorization{
+			request:       requestMetadata,
+			resource:      conversationsResource,
+			action:        getConversationAction,
+			deniedMessage: "无权查询会话详情",
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return c.StudioConversationClient.GetConversation(
+		studioContext,
+		&conversationapi.GetConversationRequest{
+			ConversationId: strings.TrimSpace(req.ConversationID),
+		},
+	)
 }
 
 // ListConversations 完成 IAM 上下文解析、网关预鉴权，再查询会话列表。
@@ -290,6 +337,19 @@ func validateListConversationsRequest(req *ListConversationsRequest) error {
 		req.Status != conversationapi.ConversationStatusActive &&
 		req.Status != conversationapi.ConversationStatusArchived:
 		return kerr.BadRequest("INVALID_STATUS", "status 无效")
+	default:
+		return nil
+	}
+}
+
+func validateGetConversationRequest(req *GetConversationRequest) error {
+	switch {
+	case req == nil:
+		return kerr.BadRequest("REQUEST_REQUIRED", "请求不能为空")
+	case strings.TrimSpace(req.ConversationID) == "":
+		return kerr.BadRequest("CONVERSATION_ID_REQUIRED", "conversationId 不能为空")
+	case !validConversationID(strings.TrimSpace(req.ConversationID)):
+		return kerr.BadRequest("INVALID_CONVERSATION_ID", "conversationId 无效")
 	default:
 		return nil
 	}
