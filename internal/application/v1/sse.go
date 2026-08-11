@@ -38,9 +38,9 @@ type SSEService struct {
 
 // Routes 注册 SSE 相关路由。
 func (c *SSEService) Routes(r *khttp.Router) {
-	r.GET("/sse", c.Proxy)
-	r.POST("/sse/{id}", server.HandlerFunc(c.Collect))
-	r.GET("/sse/{id}", server.HandlerFunc(c.ReadCollect))
+	r.GET("/stream", c.Proxy)
+	r.POST("/stream/{id}", server.HandlerFunc(c.Collect))
+	r.GET("/stream/{id}", server.HandlerFunc(c.ReadCollect))
 }
 
 func (c *SSEService) ReadCollect(ctx Context) (any, error) {
