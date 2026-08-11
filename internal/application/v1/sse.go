@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -49,7 +50,16 @@ func (c *SSEService) ReadCollect(ctx Context) (any, error) {
 	if !ok {
 		return []string{}, nil
 	}
-	return v, nil
+	items := []interface{}{}
+	for _, line := range v.([]string) {
+		data := map[string]any{}
+		err := json.Unmarshal([]byte(line), &data)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, data)
+	}
+	return items, nil
 }
 
 func (c *SSEService) Collect(ctx Context) (any, error) {
