@@ -43,7 +43,7 @@ func (c *SSEService) Routes(r *khttp.Router) {
 	r.GET("/sse/{id}", server.HandlerFunc(c.ReadCollect))
 }
 
-func (c *SSEService) ReadCollect(ctx khttp.Context) (any, error) {
+func (c *SSEService) ReadCollect(ctx Context) (any, error) {
 	id := ctx.Vars().Get("id")
 	v, ok := c.data.Load(id)
 	if !ok {
@@ -52,7 +52,7 @@ func (c *SSEService) ReadCollect(ctx khttp.Context) (any, error) {
 	return v, nil
 }
 
-func (c *SSEService) Collect(ctx khttp.Context) (any, error) {
+func (c *SSEService) Collect(ctx Context) (any, error) {
 	id := ctx.Vars().Get("id")
 	v, ok := c.data.Load(id)
 
