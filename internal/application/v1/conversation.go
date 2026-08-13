@@ -271,31 +271,30 @@ func (c *Conversation) sendMessage(
 	)
 }
 
-// GetUploadCredential 校验登录态后获取 OSS 上传凭证。仅要求登录，不执行 IAM 预鉴权。
+// GetUploadCredential 获取 OSS 上传凭证，不做登录态与权限校验。
 func (c *Conversation) GetUploadCredential(
 	ctx Context,
 	req *GetUploadCredentialRequest,
 ) (any, error) {
-	requestMetadata, err := extractConversationRequestMetadata(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return c.getUploadCredential(ctx, req, requestMetadata)
+	return c.getUploadCredential(ctx, req, rawAuthorization(ctx))
 }
 
 func (c *Conversation) getUploadCredential(
 	ctx context.Context,
 	req *GetUploadCredentialRequest,
-	requestMetadata conversationRequestMetadata,
+	authorization string,
 ) (*conversationapi.GetUploadCredentialResponse, error) {
 	if err := validateGetUploadCredentialRequest(req); err != nil {
 		return nil, err
 	}
-	studioContext := metadata.AppendToOutgoingContext(
-		ctx,
-		"authorization",
-		"Bearer "+strings.TrimSpace(requestMetadata.iamAccessToken),
-	)
+	studioContext := ctx
+	if trimmed := strings.TrimSpace(authorization); trimmed != "" {
+		studioContext = metadata.AppendToOutgoingContext(
+			ctx,
+			"authorization",
+			trimmed,
+		)
+	}
 	return c.StudioConversationClient.GetUploadCredential(
 		studioContext,
 		&conversationapi.GetUploadCredentialRequest{
@@ -306,6 +305,10 @@ func (c *Conversation) getUploadCredential(
 			FileSize:       req.FileSize,
 		},
 	)
+}
+
+func rawAuthorization(ctx Context) string {
+	return ctx.Request().Header.Get("Authorization")
 }
 
 func (c *Conversation) authorizedStudioContext(

@@ -22,7 +22,7 @@
 | 7 | GET | `/v1/conversations/{conversationId}` | 查询会话详情 | Bearer Token |
 | 8 | POST | `/v1/conversations/messages/history` | 查询会话历史消息 | Bearer Token |
 | 9 | POST | `/v1/conversations/messages/send` | 向已有会话发送消息，或创建会话并发送首条消息 | Bearer Token |
-| 10 | POST | `/v1/conversations/upload-credential` | 获取 OSS 上传凭证 | Bearer Token（仅登录） |
+| 10 | POST | `/v1/conversations/upload-credential` | 获取 OSS 上传凭证 | 否 |
 
 ## 通用约定
 
@@ -120,7 +120,7 @@ BFF 会从该 Bearer 凭证恢复 IAM 会话、主体链和租户选择，再由
 | 查询历史消息 | `conversationRecords` | `list` |
 | 发送消息 | `conversationRecords` | `send` |
 
-> 获取上传凭证接口（接口 10）**不参与上表权限鉴权**。它只要求携带有效 Bearer Token 证明已登录，BFF 不再向 IAM 做资源级预鉴权。
+> 获取上传凭证接口（接口 10）**不参与上表权限鉴权**，也不校验登录态。BFF 直接透传调用，不向 IAM 做资源级预鉴权。
 
 ### 分页结构 `Pagination`
 
@@ -928,7 +928,7 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 
 **POST** `/v1/conversations/upload-credential`
 
-说明：在**上传文件到 OSS 之前**调用，获取一份短期有效的上传凭证。该接口只要求登录，不进行资源级 IAM 鉴权。拿到凭证后，前端按凭证类型把文件上传到 OSS，再把返回的 `uri` 作为消息附件中的 `objectRef` 传给发送消息接口。
+说明：在**上传文件到 OSS 之前**调用，获取一份短期有效的上传凭证。该接口不校验登录态、不进行 IAM 资源级鉴权；若客户端携带 `Authorization` 头，BFF 会原样转发给下游，但不做任何校验。拿到凭证后，前端按凭证类型把文件上传到 OSS，再把返回的 `uri` 作为消息附件中的 `objectRef` 传给发送消息接口。
 
 请求参数：
 
@@ -1055,7 +1055,7 @@ curl -X POST '{BASE_URL}/v1/conversations/upload-credential' \
 | 400 | `fileSize < 0` | `fileSize 不能小于 0` |
 | 450/5xx | 下游获取凭证失败 | 透传下游错误消息 |
 
-此外可能返回“会话接口通用错误”一节中的请求体与 Bearer Token 错误（该接口不执行 IAM 预鉴权，因此不返回 IAM 相关错误）。
+> 该接口不校验 Bearer Token，因此不返回 401 鉴权错误，也不执行 IAM 预鉴权。请求体缺失或参数非法时仍返回 400。
 
 ### 前端接入流程（推荐）
 
@@ -1099,4 +1099,4 @@ curl -X POST '{BASE_URL}/v1/conversations/upload-credential' \
 6. 查询会话列表、创建会话和向已有会话发送消息时必须传入同一个业务场景对应的 `agentId`。
 7. 前端解析 protobuf 响应时，应将 `sequence`、`unreadCount`、`nextBeforeSequence`、`expireAt` 等 `int64` 字段按字符串处理，避免 JavaScript 精度丢失。
 8. `loginContext.authorization.accessToken`、手机号、附件对象引用以及上传凭证中的 `uploadToken`/`preSignedURL` 属于敏感信息，日志和埋点必须脱敏。
-9. 上传凭证接口只校验登录，不校验资源权限；后端若需对上传动作做更细粒度控制，应另行评估。
+9. 上传凭证接口不校验登录态与资源权限，任何能访问该地址的客户端都可调用；若需限流或鉴权，应另行评估。

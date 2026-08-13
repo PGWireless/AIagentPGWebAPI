@@ -443,7 +443,7 @@ func TestBearerToken(t *testing.T) {
 	assert.True(t, kerr.IsUnauthorized(err))
 }
 
-func TestGetUploadCredentialRequiresLoginOnly(t *testing.T) {
+func TestGetUploadCredentialForwardsRawAuthorization(t *testing.T) {
 	app, iamClient, studioClient := authorizedConversation(t)
 
 	response, err := app.getUploadCredential(
@@ -455,13 +455,7 @@ func TestGetUploadCredentialRequiresLoginOnly(t *testing.T) {
 			Etag:           " etag-1 ",
 			FileSize:       1024,
 		},
-		conversationRequestMetadata{
-			iamAccessToken:  "user-access-token",
-			actorChain:      validActorChain(),
-			tenantSelection: validTenantSelection(),
-			requestID:       "request-1",
-			traceID:         "trace-1",
-		},
+		"Bearer raw-user-token",
 	)
 
 	require.NoError(t, err)
@@ -478,7 +472,24 @@ func TestGetUploadCredentialRequiresLoginOnly(t *testing.T) {
 	assert.Equal(t, "etag-1", studioClient.uploadRequest.GetEtag())
 	assert.Equal(t, int64(1024), studioClient.uploadRequest.GetFileSize())
 	assert.Nil(t, iamClient.authorizeRequest)
-	assert.Equal(t, []string{"Bearer user-access-token"}, studioClient.metadata.Get("authorization"))
+	assert.Equal(t, []string{"Bearer raw-user-token"}, studioClient.metadata.Get("authorization"))
+}
+
+func TestGetUploadCredentialSkipsAuthorizationWhenHeaderAbsent(t *testing.T) {
+	app, _, studioClient := authorizedConversation(t)
+
+	_, err := app.getUploadCredential(
+		context.Background(),
+		&GetUploadCredentialRequest{
+			UploadType:     "conversation-image",
+			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+		},
+		"",
+	)
+
+	require.NoError(t, err)
+	require.Equal(t, 1, studioClient.uploadCalls)
+	assert.Empty(t, studioClient.metadata.Get("authorization"))
 }
 
 func TestGetUploadCredentialRequestValidation(t *testing.T) {
