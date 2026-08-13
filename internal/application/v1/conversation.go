@@ -43,6 +43,7 @@ func (c *Conversation) Routes(r *khttp.Router) {
 	conversations.POST("/list", server.HandlerWithInput(c.ListConversations))
 	conversations.POST("/messages/history", server.HandlerWithInput(c.ListConversationRecords))
 	conversations.POST("/messages/send", server.HandlerWithInput(c.SendMessage))
+	conversations.POST("/upload-credential", server.HandlerWithInput(c.GetUploadCredential))
 }
 
 // GetConversationRequest 是 BFF 的会话详情查询请求。
@@ -71,6 +72,15 @@ type SendMessageRequest struct {
 	Content        *conversationapi.ConversationRecordContentEntity `json:"content"`
 	IdempotencyKey string                                           `json:"idempotencyKey"`
 	AgentID        string                                           `json:"agentId"`
+}
+
+// GetUploadCredentialRequest 是 BFF 的获取 OSS 上传凭证请求。
+type GetUploadCredentialRequest struct {
+	UploadType     string                               `json:"uploadType"`
+	CredentialType conversationapi.UploadCredentialType `json:"credentialType"`
+	FileName       string                               `json:"fileName"`
+	Etag           string                               `json:"etag"`
+	FileSize       int64                                `json:"fileSize"`
 }
 
 type conversationRequestMetadata struct {
@@ -261,6 +271,43 @@ func (c *Conversation) sendMessage(
 	)
 }
 
+// GetUploadCredential 校验登录态后获取 OSS 上传凭证。仅要求登录，不执行 IAM 预鉴权。
+func (c *Conversation) GetUploadCredential(
+	ctx Context,
+	req *GetUploadCredentialRequest,
+) (any, error) {
+	requestMetadata, err := extractConversationRequestMetadata(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.getUploadCredential(ctx, req, requestMetadata)
+}
+
+func (c *Conversation) getUploadCredential(
+	ctx context.Context,
+	req *GetUploadCredentialRequest,
+	requestMetadata conversationRequestMetadata,
+) (*conversationapi.GetUploadCredentialResponse, error) {
+	if err := validateGetUploadCredentialRequest(req); err != nil {
+		return nil, err
+	}
+	studioContext := metadata.AppendToOutgoingContext(
+		ctx,
+		"authorization",
+		"Bearer "+strings.TrimSpace(requestMetadata.iamAccessToken),
+	)
+	return c.StudioConversationClient.GetUploadCredential(
+		studioContext,
+		&conversationapi.GetUploadCredentialRequest{
+			UploadType:     strings.TrimSpace(req.UploadType),
+			CredentialType: req.CredentialType,
+			FileName:       strings.TrimSpace(req.FileName),
+			Etag:           strings.TrimSpace(req.Etag),
+			FileSize:       req.FileSize,
+		},
+	)
+}
+
 func (c *Conversation) authorizedStudioContext(
 	ctx context.Context,
 	authorization studioAuthorization,
@@ -398,6 +445,32 @@ func validateSendMessageRequest(req *SendMessageRequest) error {
 		return kerr.BadRequest("INVALID_CONVERSATION_ID", "conversationId 无效")
 	default:
 		return nil
+	}
+}
+
+func validateGetUploadCredentialRequest(req *GetUploadCredentialRequest) error {
+	switch {
+	case req == nil:
+		return kerr.BadRequest("REQUEST_REQUIRED", "请求不能为空")
+	case strings.TrimSpace(req.UploadType) == "":
+		return kerr.BadRequest("UPLOAD_TYPE_REQUIRED", "uploadType 不能为空")
+	case !validUploadCredentialType(req.CredentialType):
+		return kerr.BadRequest("INVALID_CREDENTIAL_TYPE", "credentialType 无效")
+	case req.FileSize < 0:
+		return kerr.BadRequest("INVALID_FILE_SIZE", "fileSize 不能小于 0")
+	default:
+		return nil
+	}
+}
+
+func validUploadCredentialType(credentialType conversationapi.UploadCredentialType) bool {
+	switch credentialType {
+	case conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+		conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_STS,
+		conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_PRESIGNED_URL:
+		return true
+	default:
+		return false
 	}
 }
 
