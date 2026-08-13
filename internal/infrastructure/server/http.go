@@ -88,7 +88,7 @@ func commonHeaders(cfgApp *conf.App) khttp.FilterFunc {
 		env = cfgApp.Env
 	}
 	headers := map[string]string{
-		"Pg-Appid":        "smartPhotoStudio",
+		"Pg-Appid":        conf.Scope,
 		"Pg-Appversion":   "0.0.1",
 		"Pg-Channel":      "AppleStore",
 		"Pg-Dataenv":      env,
