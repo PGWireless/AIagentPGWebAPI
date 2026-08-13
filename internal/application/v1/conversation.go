@@ -81,6 +81,7 @@ type GetUploadCredentialRequest struct {
 	FileName       string                               `json:"fileName"`
 	Etag           string                               `json:"etag"`
 	FileSize       int64                                `json:"fileSize"`
+	ContentType    string                               `json:"contentType"`
 }
 
 type conversationRequestMetadata struct {
@@ -303,6 +304,7 @@ func (c *Conversation) getUploadCredential(
 			FileName:       strings.TrimSpace(req.FileName),
 			Etag:           strings.TrimSpace(req.Etag),
 			FileSize:       req.FileSize,
+			ContentType:    strings.TrimSpace(req.ContentType),
 		},
 	)
 }

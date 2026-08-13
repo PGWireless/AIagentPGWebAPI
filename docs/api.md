@@ -939,6 +939,7 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 | `fileName` | string | 否 | 文件名，用于提取扩展名 |
 | `etag` | string | 是 | 文件唯一标识（如 MD5），去除首尾空格后不能为空；用作对象 key 的一部分 |
 | `fileSize` | int64/number | 否 | 文件大小（字节）；不能小于 0 |
+| `contentType` | string | 否 | 文件 MIME 类型，例如 `image/jpeg`；仅 `credentialType = 3`（预签名 PUT）用于生成签名 |
 
 `credentialType` 取值：
 
@@ -961,7 +962,8 @@ curl -X POST '{BASE_URL}/v1/conversations/upload-credential' \
     "credentialType": 1,
     "fileName": "photo.jpg",
     "etag": "etag-001",
-    "fileSize": 1024000
+    "fileSize": 1024000,
+    "contentType": "image/jpeg"
   }'
 ```
 
@@ -1064,7 +1066,7 @@ curl -X POST '{BASE_URL}/v1/conversations/upload-credential' \
 2. 根据返回的 `postForm` / `sts` / `presignedUrl` 类型执行对应上传：
    - `postForm`：按 `uploadToken` 中的字段与 `upHost` 构造 multipart/form-data 表单上传。
    - `sts`：使用 `uploadToken` 中的临时密钥初始化 OSS SDK，向 `upHost` 上传。
-   - `presignedUrl`：按 `method` 与 `headers` 对 `preSignedURL` 发起 PUT 上传。
+   - `presignedUrl`：按 `method` 与 `headers` 对 `preSignedURL` 发起 PUT 上传；请求的 `Content-Type` 必须与获取凭证时传入的 `contentType` 一致。
 3. 上传成功后，将响应中的 `uri` 填入发送消息接口的附件 `objectRef`，并同时填写 `attachmentId`、`name`、`mimeType`、`size`。
 4. 凭证有有效期，建议在每次上传前重新获取，避免复用已过期凭证。
 

@@ -454,6 +454,7 @@ func TestGetUploadCredentialForwardsRawAuthorization(t *testing.T) {
 			FileName:       " example.jpg ",
 			Etag:           " etag-1 ",
 			FileSize:       1024,
+			ContentType:    " image/jpeg ",
 		},
 		"Bearer raw-user-token",
 	)
@@ -471,6 +472,7 @@ func TestGetUploadCredentialForwardsRawAuthorization(t *testing.T) {
 	assert.Equal(t, "example.jpg", studioClient.uploadRequest.GetFileName())
 	assert.Equal(t, "etag-1", studioClient.uploadRequest.GetEtag())
 	assert.Equal(t, int64(1024), studioClient.uploadRequest.GetFileSize())
+	assert.Equal(t, "image/jpeg", studioClient.uploadRequest.GetContentType())
 	assert.Nil(t, iamClient.authorizeRequest)
 	assert.Equal(t, []string{"Bearer raw-user-token"}, studioClient.metadata.Get("authorization"))
 }
