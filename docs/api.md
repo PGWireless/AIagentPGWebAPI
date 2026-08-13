@@ -937,7 +937,7 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 | `uploadType` | string | 是 | 上传分类，仅作对象 key 前缀，不校验白名单；去除首尾空格后不能为空 |
 | `credentialType` | int32 | 是 | 凭证类型，见下表；不能为 `0` |
 | `fileName` | string | 否 | 文件名，用于提取扩展名 |
-| `etag` | string | 否 | 文件唯一标识 |
+| `etag` | string | 是 | 文件唯一标识（如 MD5），去除首尾空格后不能为空；用作对象 key 的一部分 |
 | `fileSize` | int64/number | 否 | 文件大小（字节）；不能小于 0 |
 
 `credentialType` 取值：
@@ -1051,6 +1051,7 @@ curl -X POST '{BASE_URL}/v1/conversations/upload-credential' \
 |---|---|---|
 | 400 | 请求体缺失 | `请求不能为空` |
 | 400 | `uploadType` 为空 | `uploadType 不能为空` |
+| 400 | `etag` 为空 | `etag 不能为空` |
 | 400 | `credentialType` 不是 `1`/`2`/`3` | `credentialType 无效` |
 | 400 | `fileSize < 0` | `fileSize 不能小于 0` |
 | 450/5xx | 下游获取凭证失败 | 透传下游错误消息 |
@@ -1059,7 +1060,7 @@ curl -X POST '{BASE_URL}/v1/conversations/upload-credential' \
 
 ### 前端接入流程（推荐）
 
-1. 用户选择待上传文件后，携带文件信息调用本接口获取凭证。
+1. 用户选择待上传文件后，计算文件唯一标识（如 MD5）作为 `etag`，并携带文件信息调用本接口获取凭证。
 2. 根据返回的 `postForm` / `sts` / `presignedUrl` 类型执行对应上传：
    - `postForm`：按 `uploadToken` 中的字段与 `upHost` 构造 multipart/form-data 表单上传。
    - `sts`：使用 `uploadToken` 中的临时密钥初始化 OSS SDK，向 `upHost` 上传。

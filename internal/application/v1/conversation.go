@@ -457,6 +457,8 @@ func validateGetUploadCredentialRequest(req *GetUploadCredentialRequest) error {
 		return kerr.BadRequest("REQUEST_REQUIRED", "请求不能为空")
 	case strings.TrimSpace(req.UploadType) == "":
 		return kerr.BadRequest("UPLOAD_TYPE_REQUIRED", "uploadType 不能为空")
+	case strings.TrimSpace(req.Etag) == "":
+		return kerr.BadRequest("ETAG_REQUIRED", "etag 不能为空")
 	case !validUploadCredentialType(req.CredentialType):
 		return kerr.BadRequest("INVALID_CREDENTIAL_TYPE", "credentialType 无效")
 	case req.FileSize < 0:

@@ -483,6 +483,7 @@ func TestGetUploadCredentialSkipsAuthorizationWhenHeaderAbsent(t *testing.T) {
 		&GetUploadCredentialRequest{
 			UploadType:     "conversation-image",
 			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+			Etag:           "etag-1",
 		},
 		"",
 	)
@@ -501,12 +502,18 @@ func TestGetUploadCredentialRequestValidation(t *testing.T) {
 		{name: "upload type is required", req: &GetUploadCredentialRequest{
 			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
 		}},
+		{name: "etag is required", req: &GetUploadCredentialRequest{
+			UploadType:     "conversation-image",
+			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+		}},
 		{name: "credential type is invalid", req: &GetUploadCredentialRequest{
 			UploadType: "conversation-image",
+			Etag:       "etag-1",
 		}},
 		{name: "file size is negative", req: &GetUploadCredentialRequest{
 			UploadType:     "conversation-image",
 			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_STS,
+			Etag:           "etag-1",
 			FileSize:       -1,
 		}},
 	}
