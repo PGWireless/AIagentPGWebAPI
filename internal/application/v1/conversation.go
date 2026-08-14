@@ -22,9 +22,11 @@ import (
 const (
 	conversationsResource       = "conversations"
 	conversationRecordsResource = "conversationRecords"
+	uploadCredentialsResource   = "uploadCredentials"
 	getConversationAction       = "get"
 	listConversationAction      = "list"
 	sendConversationAction      = "send"
+	getUploadCredentialAction   = "get"
 	maxAgentIDRunes             = 128
 
 	authorizationRequestMetadataKey  = "x-pg-authorization-request-bin"
@@ -272,29 +274,37 @@ func (c *Conversation) sendMessage(
 	)
 }
 
-// GetUploadCredential 获取 OSS 上传凭证，不做登录态与权限校验。
+// GetUploadCredential 完成 IAM 上下文解析、网关预鉴权，再获取 OSS 上传凭证。
 func (c *Conversation) GetUploadCredential(
 	ctx Context,
 	req *GetUploadCredentialRequest,
 ) (any, error) {
-	return c.getUploadCredential(ctx, req, rawAuthorization(ctx))
+	requestMetadata, err := extractConversationRequestMetadata(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.getUploadCredential(ctx, req, requestMetadata)
 }
 
 func (c *Conversation) getUploadCredential(
 	ctx context.Context,
 	req *GetUploadCredentialRequest,
-	authorization string,
+	requestMetadata conversationRequestMetadata,
 ) (*conversationapi.GetUploadCredentialResponse, error) {
 	if err := validateGetUploadCredentialRequest(req); err != nil {
 		return nil, err
 	}
-	studioContext := ctx
-	if trimmed := strings.TrimSpace(authorization); trimmed != "" {
-		studioContext = metadata.AppendToOutgoingContext(
-			ctx,
-			"authorization",
-			trimmed,
-		)
+	studioContext, err := c.authorizedStudioContext(
+		ctx,
+		studioAuthorization{
+			request:       requestMetadata,
+			resource:      uploadCredentialsResource,
+			action:        getUploadCredentialAction,
+			deniedMessage: "无权获取上传凭证",
+		},
+	)
+	if err != nil {
+		return nil, err
 	}
 	return c.StudioConversationClient.GetUploadCredential(
 		studioContext,
@@ -307,10 +317,6 @@ func (c *Conversation) getUploadCredential(
 			ContentType:    strings.TrimSpace(req.ContentType),
 		},
 	)
-}
-
-func rawAuthorization(ctx Context) string {
-	return ctx.Request().Header.Get("Authorization")
 }
 
 func (c *Conversation) authorizedStudioContext(

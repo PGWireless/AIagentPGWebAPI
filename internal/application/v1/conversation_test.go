@@ -443,7 +443,7 @@ func TestBearerToken(t *testing.T) {
 	assert.True(t, kerr.IsUnauthorized(err))
 }
 
-func TestGetUploadCredentialForwardsRawAuthorization(t *testing.T) {
+func TestGetUploadCredentialAuthorizesAndForwards(t *testing.T) {
 	app, iamClient, studioClient := authorizedConversation(t)
 
 	response, err := app.getUploadCredential(
@@ -456,7 +456,13 @@ func TestGetUploadCredentialForwardsRawAuthorization(t *testing.T) {
 			FileSize:       1024,
 			ContentType:    " image/jpeg ",
 		},
-		"Bearer raw-user-token",
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+			traceID:         "trace-1",
+		},
 	)
 
 	require.NoError(t, err)
@@ -473,12 +479,18 @@ func TestGetUploadCredentialForwardsRawAuthorization(t *testing.T) {
 	assert.Equal(t, "etag-1", studioClient.uploadRequest.GetEtag())
 	assert.Equal(t, int64(1024), studioClient.uploadRequest.GetFileSize())
 	assert.Equal(t, "image/jpeg", studioClient.uploadRequest.GetContentType())
-	assert.Nil(t, iamClient.authorizeRequest)
-	assert.Equal(t, []string{"Bearer raw-user-token"}, studioClient.metadata.Get("authorization"))
+	// 验证 IAM 授权检查被调用，且 resource/action 正确
+	require.NotNil(t, iamClient.authorizeRequest)
+	assert.Equal(t, "uploadCredentials", iamClient.authorizeRequest.GetRequest().GetResource())
+	assert.Equal(t, "get", iamClient.authorizeRequest.GetRequest().GetAction())
+	// 验证授权信封已注入下游 metadata
+	assert.NotEmpty(t, studioClient.metadata.Get("x-pg-authorization-request-bin"))
+	assert.NotEmpty(t, studioClient.metadata.Get("x-pg-authorization-decision-bin"))
 }
 
-func TestGetUploadCredentialSkipsAuthorizationWhenHeaderAbsent(t *testing.T) {
-	app, _, studioClient := authorizedConversation(t)
+func TestGetUploadCredentialDeniedByIAM(t *testing.T) {
+	app, iamClient, studioClient := authorizedConversation(t)
+	iamClient.authorized.Decision.Result = iamapi.AccessEffectDenied
 
 	_, err := app.getUploadCredential(
 		context.Background(),
@@ -487,12 +499,16 @@ func TestGetUploadCredentialSkipsAuthorizationWhenHeaderAbsent(t *testing.T) {
 			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
 			Etag:           "etag-1",
 		},
-		"",
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+		},
 	)
 
-	require.NoError(t, err)
-	require.Equal(t, 1, studioClient.uploadCalls)
-	assert.Empty(t, studioClient.metadata.Get("authorization"))
+	assert.True(t, kerr.IsForbidden(err))
+	assert.Zero(t, studioClient.uploadCalls)
 }
 
 func TestGetUploadCredentialRequestValidation(t *testing.T) {
