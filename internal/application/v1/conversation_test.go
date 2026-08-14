@@ -51,11 +51,13 @@ type fakeStudioConversationClient struct {
 	getRequest            *conversationapi.GetConversationRequest
 	listRequest           *conversationapi.ListConversationsRequest
 	listRecordsRequest    *conversationapi.ListConversationRecordsRequest
+	uploadRequest         *conversationapi.GetUploadCredentialRequest
 	metadata              metadata.MD
 	calls                 int
 	getCalls              int
 	listCalls             int
 	listConversationCalls int
+	uploadCalls           int
 }
 
 func (f *fakeStudioConversationClient) GetConversation(
@@ -108,6 +110,26 @@ func (f *fakeStudioConversationClient) SendMessage(
 	return &conversationapi.SendMessageResponse{
 		Conversation: &conversationapi.ConversationEntity{Id: "conversation-1"},
 		Record:       &conversationapi.ConversationRecordEntity{Id: "record-1"},
+	}, nil
+}
+
+func (f *fakeStudioConversationClient) GetUploadCredential(
+	ctx context.Context,
+	request *conversationapi.GetUploadCredentialRequest,
+	_ ...grpc.CallOption,
+) (*conversationapi.GetUploadCredentialResponse, error) {
+	f.uploadCalls++
+	f.uploadRequest = request
+	f.metadata, _ = metadata.FromOutgoingContext(ctx)
+	return &conversationapi.GetUploadCredentialResponse{
+		Uri: "uploads/example.jpg",
+		Credential: &conversationapi.GetUploadCredentialResponse_PostForm{
+			PostForm: &conversationapi.PostFormCredential{
+				UploadToken: "upload-token",
+				UpHost:      "https://oss.example.com",
+				ExpireAt:    1700000000,
+			},
+		},
 	}, nil
 }
 
@@ -419,6 +441,106 @@ func TestBearerToken(t *testing.T) {
 
 	_, err = bearerToken("user-token")
 	assert.True(t, kerr.IsUnauthorized(err))
+}
+
+func TestGetUploadCredentialAuthorizesAndForwards(t *testing.T) {
+	app, iamClient, studioClient := authorizedConversation(t)
+
+	response, err := app.getUploadCredential(
+		context.Background(),
+		&GetUploadCredentialRequest{
+			UploadType:     " conversation-image ",
+			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+			FileName:       " example.jpg ",
+			Etag:           " etag-1 ",
+			FileSize:       1024,
+			ContentType:    " image/jpeg ",
+		},
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+			traceID:         "trace-1",
+		},
+	)
+
+	require.NoError(t, err)
+	assert.Equal(t, "uploads/example.jpg", response.GetUri())
+	assert.Equal(t, "upload-token", response.GetPostForm().GetUploadToken())
+	require.Equal(t, 1, studioClient.uploadCalls)
+	assert.Equal(t, "conversation-image", studioClient.uploadRequest.GetUploadType())
+	assert.Equal(
+		t,
+		conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+		studioClient.uploadRequest.GetCredentialType(),
+	)
+	assert.Equal(t, "example.jpg", studioClient.uploadRequest.GetFileName())
+	assert.Equal(t, "etag-1", studioClient.uploadRequest.GetEtag())
+	assert.Equal(t, int64(1024), studioClient.uploadRequest.GetFileSize())
+	assert.Equal(t, "image/jpeg", studioClient.uploadRequest.GetContentType())
+	// 验证 IAM 授权检查被调用，且 resource/action 正确
+	require.NotNil(t, iamClient.authorizeRequest)
+	assert.Equal(t, "uploadCredentials", iamClient.authorizeRequest.GetRequest().GetResource())
+	assert.Equal(t, "get", iamClient.authorizeRequest.GetRequest().GetAction())
+	// 验证授权信封已注入下游 metadata
+	assert.NotEmpty(t, studioClient.metadata.Get("x-pg-authorization-request-bin"))
+	assert.NotEmpty(t, studioClient.metadata.Get("x-pg-authorization-decision-bin"))
+}
+
+func TestGetUploadCredentialDeniedByIAM(t *testing.T) {
+	app, iamClient, studioClient := authorizedConversation(t)
+	iamClient.authorized.Decision.Result = iamapi.AccessEffectDenied
+
+	_, err := app.getUploadCredential(
+		context.Background(),
+		&GetUploadCredentialRequest{
+			UploadType:     "conversation-image",
+			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+			Etag:           "etag-1",
+		},
+		conversationRequestMetadata{
+			iamAccessToken:  "user-access-token",
+			actorChain:      validActorChain(),
+			tenantSelection: validTenantSelection(),
+			requestID:       "request-1",
+		},
+	)
+
+	assert.True(t, kerr.IsForbidden(err))
+	assert.Zero(t, studioClient.uploadCalls)
+}
+
+func TestGetUploadCredentialRequestValidation(t *testing.T) {
+	tests := []struct {
+		name string
+		req  *GetUploadCredentialRequest
+	}{
+		{name: "request is required"},
+		{name: "upload type is required", req: &GetUploadCredentialRequest{
+			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+		}},
+		{name: "etag is required", req: &GetUploadCredentialRequest{
+			UploadType:     "conversation-image",
+			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_POST_FORM,
+		}},
+		{name: "credential type is invalid", req: &GetUploadCredentialRequest{
+			UploadType: "conversation-image",
+			Etag:       "etag-1",
+		}},
+		{name: "file size is negative", req: &GetUploadCredentialRequest{
+			UploadType:     "conversation-image",
+			CredentialType: conversationapi.UploadCredentialType_UPLOAD_CREDENTIAL_TYPE_STS,
+			Etag:           "etag-1",
+			FileSize:       -1,
+		}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.True(t, kerr.IsBadRequest(validateGetUploadCredentialRequest(test.req)))
+		})
+	}
 }
 
 func authorizedConversation(

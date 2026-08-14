@@ -1,8 +1,8 @@
 # 智能影楼 BFF API 文档
 
-本文档覆盖当前服务实际注册的全部 10 条 HTTP 路由。对外接口由 BFF 手工注册，账号和会话数据通过内部 gRPC 服务获取。
+本文档覆盖当前服务实际注册的全部 11 条 HTTP 路由。对外接口由 BFF 手工注册，账号和会话数据通过内部 gRPC 服务获取。
 
-> 最后更新：2026-08-08
+> 最后更新：2026-08-13
 >
 > 路由基准：当前工作区源码及 `go.mod` 锁定的下游 protobuf 定义。
 >
@@ -22,6 +22,7 @@
 | 7 | GET | `/v1/conversations/{conversationId}` | 查询会话详情 | Bearer Token |
 | 8 | POST | `/v1/conversations/messages/history` | 查询会话历史消息 | Bearer Token |
 | 9 | POST | `/v1/conversations/messages/send` | 向已有会话发送消息，或创建会话并发送首条消息 | Bearer Token |
+| 10 | POST | `/v1/conversations/upload-credential` | 获取 OSS 上传凭证 | 否 |
 
 ## 通用约定
 
@@ -118,6 +119,8 @@ BFF 会从该 Bearer 凭证恢复 IAM 会话、主体链和租户选择，再由
 | 查询会话详情 | `conversations` | `get` |
 | 查询历史消息 | `conversationRecords` | `list` |
 | 发送消息 | `conversationRecords` | `send` |
+
+> 获取上传凭证接口（接口 10）**不参与上表权限鉴权**，也不校验登录态。BFF 直接透传调用，不向 IAM 做资源级预鉴权。
 
 ### 分页结构 `Pagination`
 
@@ -921,6 +924,154 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 
 ---
 
+## 10. 获取 OSS 上传凭证
+
+**POST** `/v1/conversations/upload-credential`
+
+说明：在**上传文件到 OSS 之前**调用，获取一份短期有效的上传凭证。该接口不校验登录态、不进行 IAM 资源级鉴权；若客户端携带 `Authorization` 头，BFF 会原样转发给下游，但不做任何校验。拿到凭证后，前端按凭证类型把文件上传到 OSS，再把返回的 `uri` 作为消息附件中的 `objectRef` 传给发送消息接口。
+
+请求参数：
+
+| 参数名 | 类型 | 是否必填 | 说明 |
+|---|---|---|---|
+| `uploadType` | string | 是 | 上传分类，仅作对象 key 前缀，不校验白名单；去除首尾空格后不能为空 |
+| `credentialType` | int32 | 是 | 凭证类型，见下表；不能为 `0` |
+| `fileName` | string | 否 | 文件名，用于提取扩展名 |
+| `etag` | string | 是 | 文件唯一标识（如 MD5），去除首尾空格后不能为空；用作对象 key 的一部分 |
+| `fileSize` | int64/number | 否 | 文件大小（字节）；不能小于 0 |
+| `contentType` | string | 否 | 文件 MIME 类型，例如 `image/jpeg`；仅 `credentialType = 3`（预签名 PUT）用于生成签名 |
+
+`credentialType` 取值：
+
+| 值 | 名称 | 说明 |
+|---|---|---|
+| `1` | `UPLOAD_CREDENTIAL_TYPE_POST_FORM` | 阿里云 PostForm 表单上传 |
+| `2` | `UPLOAD_CREDENTIAL_TYPE_STS` | 阿里云 STS 临时凭证 |
+| `3` | `UPLOAD_CREDENTIAL_TYPE_PRESIGNED_URL` | 预签名 PUT 地址 |
+
+> BFF 请求结构 `fileSize`、`credentialType` 使用 Go 原生数值绑定，请求体中请以 JSON 数值提交（如 `"credentialType": 1`、`"fileSize": 1024`），不要传字符串。
+
+请求示例（PostForm）：
+
+```bash
+curl -X POST '{BASE_URL}/v1/conversations/upload-credential' \
+  -H 'Authorization: Bearer <loginContext.authorization.accessToken>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "uploadType": "conversation-image",
+    "credentialType": 1,
+    "fileName": "photo.jpg",
+    "etag": "etag-001",
+    "fileSize": 1024000,
+    "contentType": "image/jpeg"
+  }'
+```
+
+成功响应示例（PostForm）：
+
+```json
+{
+  "uri": "conversation-image/2026/08/photo.jpg",
+  "postForm": {
+    "uploadToken": "<upload-token-json>",
+    "upHost": "https://oss-cn-hangzhou.aliyuncs.com",
+    "expireAt": "1780000000"
+  }
+}
+```
+
+成功响应示例（STS）：
+
+```json
+{
+  "uri": "conversation-image/2026/08/photo.jpg",
+  "sts": {
+    "uploadToken": "<sts-token-json>",
+    "upHost": "https://oss-cn-hangzhou.aliyuncs.com",
+    "innerDomain": "https://oss-cn-hangzhou-internal.aliyuncs.com",
+    "expireAt": "1780000000"
+  }
+}
+```
+
+成功响应示例（预签名 PUT）：
+
+```json
+{
+  "uri": "conversation-image/2026/08/photo.jpg",
+  "presignedUrl": {
+    "preSignedURL": "https://bucket.oss-cn-hangzhou.aliyuncs.com/...?...",
+    "method": "PUT",
+    "headers": {
+      "Content-Type": "image/jpeg"
+    }
+  }
+}
+```
+
+返回字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `uri` | string | 上传完成后用于引用该文件的 URI；应作为发送消息附件中的 `objectRef` |
+| `postForm` | PostFormCredential/null | PostForm 表单上传凭证 |
+| `sts` | StsCredential/null | STS 临时凭证 |
+| `presignedUrl` | PresignedURLCredential/null | 预签名 PUT 地址 |
+
+`postForm` / `sts` / `presignedUrl` 三者只出现其一（oneof）。各子结构字段：
+
+`PostFormCredential`：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `uploadToken` | string | 表单上传凭证（JSON，含 accessKeyId/signature/policy/key/host） |
+| `upHost` | string | 上传主机 |
+| `expireAt` | int64/string | 过期时间（秒级 Unix 时间戳） |
+
+`StsCredential`：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `uploadToken` | string | STS 临时凭证（JSON，含 accessKeyId/accessKeySecret/securityToken/expiration） |
+| `upHost` | string | 公网上传主机 |
+| `innerDomain` | string | 内网访问域名 |
+| `expireAt` | int64/string | 过期时间（秒级 Unix 时间戳） |
+
+`PresignedURLCredential`：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `preSignedURL` | string | 预签名 PUT 地址 |
+| `method` | string | 请求方法（`PUT`） |
+| `headers` | map<string,string> | 上传需携带的请求头；非空时必须带上 |
+
+> 响应为 protobuf 消息，`expireAt` 等 `int64` 字段在 JSON 中编码为字符串，前端请按字符串处理。
+
+接口特有错误：
+
+| HTTP 状态码 | 触发条件 | message |
+|---|---|---|
+| 400 | 请求体缺失 | `请求不能为空` |
+| 400 | `uploadType` 为空 | `uploadType 不能为空` |
+| 400 | `etag` 为空 | `etag 不能为空` |
+| 400 | `credentialType` 不是 `1`/`2`/`3` | `credentialType 无效` |
+| 400 | `fileSize < 0` | `fileSize 不能小于 0` |
+| 450/5xx | 下游获取凭证失败 | 透传下游错误消息 |
+
+> 该接口不校验 Bearer Token，因此不返回 401 鉴权错误，也不执行 IAM 预鉴权。请求体缺失或参数非法时仍返回 400。
+
+### 前端接入流程（推荐）
+
+1. 用户选择待上传文件后，计算文件唯一标识（如 MD5）作为 `etag`，并携带文件信息调用本接口获取凭证。
+2. 根据返回的 `postForm` / `sts` / `presignedUrl` 类型执行对应上传：
+   - `postForm`：按 `uploadToken` 中的字段与 `upHost` 构造 multipart/form-data 表单上传。
+   - `sts`：使用 `uploadToken` 中的临时密钥初始化 OSS SDK，向 `upHost` 上传。
+   - `presignedUrl`：按 `method` 与 `headers` 对 `preSignedURL` 发起 PUT 上传；请求的 `Content-Type` 必须与获取凭证时传入的 `contentType` 一致。
+3. 上传成功后，将响应中的 `uri` 填入发送消息接口的附件 `objectRef`，并同时填写 `attachmentId`、`name`、`mimeType`、`size`。
+4. 凭证有有效期，建议在每次上传前重新获取，避免复用已过期凭证。
+
+---
+
 ## 会话接口通用错误
 
 ### 请求体和 Bearer Token
@@ -949,5 +1100,6 @@ curl -X POST '{BASE_URL}/v1/conversations/messages/send' \
 4. 历史消息使用 `nextBeforeSequence` 游标向前翻页，不要将它当成页码。
 5. 发送消息重试时复用 `idempotencyKey`。
 6. 查询会话列表、创建会话和向已有会话发送消息时必须传入同一个业务场景对应的 `agentId`。
-7. 前端解析 protobuf 响应时，应将 `sequence`、`unreadCount`、`nextBeforeSequence` 等 `int64` 字段按字符串处理，避免 JavaScript 精度丢失。
-8. `loginContext.authorization.accessToken`、手机号和附件对象引用属于敏感信息，日志和埋点必须脱敏。
+7. 前端解析 protobuf 响应时，应将 `sequence`、`unreadCount`、`nextBeforeSequence`、`expireAt` 等 `int64` 字段按字符串处理，避免 JavaScript 精度丢失。
+8. `loginContext.authorization.accessToken`、手机号、附件对象引用以及上传凭证中的 `uploadToken`/`preSignedURL` 属于敏感信息，日志和埋点必须脱敏。
+9. 上传凭证接口不校验登录态与资源权限，任何能访问该地址的客户端都可调用；若需限流或鉴权，应另行评估。

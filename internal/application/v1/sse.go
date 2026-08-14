@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,9 +13,12 @@ import (
 	kerr "github.com/go-kratos/kratos/v2/errors"
 	"github.com/go-kratos/kratos/v2/log"
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
+
+	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 )
 
 // NewSSEService 基于 sseGatewayUrl 配置环境变量构建 SSE 转发服务。
+// 主要用于测试，正式的直接走的消息中心服务。
 func NewSSEService() *SSEService {
 	return &SSEService{
 		SSEGatewayURL: "http://msg-center-api-dev.pinguo.cn/v1/sse/gateway",
@@ -30,11 +34,53 @@ type SSEService struct {
 	once   sync.Once
 	target *url.URL
 	client *http.Client
+	data   sync.Map
 }
 
 // Routes 注册 SSE 相关路由。
 func (c *SSEService) Routes(r *khttp.Router) {
-	r.GET("/sse", c.Proxy)
+	r.GET("/stream", c.Proxy)
+	r.POST("/stream/{id}", server.HandlerFunc(c.Collect))
+	r.GET("/stream/{id}", server.HandlerFunc(c.ReadCollect))
+}
+
+func (c *SSEService) ReadCollect(ctx Context) (any, error) {
+	id := ctx.Vars().Get("id")
+	v, ok := c.data.Load(id)
+	if !ok {
+		return []string{}, nil
+	}
+	items := []interface{}{}
+	for _, line := range v.([]string) {
+		data := map[string]any{}
+		err := json.Unmarshal([]byte(line), &data)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, data)
+	}
+	return items, nil
+}
+
+func (c *SSEService) Collect(ctx Context) (any, error) {
+	id := ctx.Vars().Get("id")
+	v, ok := c.data.Load(id)
+
+	body, err := io.ReadAll(ctx.Request().Body)
+	if err != nil {
+		return nil, err
+	}
+
+	if !ok {
+		data := []string{}
+		data = append(data, string(body))
+		c.data.Store(id, data)
+	} else {
+		v := v.([]string)
+		v = append(v, string(body))
+		c.data.Store(id, v)
+	}
+	return map[string]any{}, nil
 }
 
 // Proxy 以流式方式将请求转发到 SSE 网关，并原样透传事件流。
