@@ -1,0 +1,190 @@
+syntax = "proto3";
+
+package iam.v1;
+
+option go_package = "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam;v1";
+
+import "api/v1/iam/tenant_identity_access.proto";
+import "google/protobuf/timestamp.proto";
+
+service IdentityProvisioningService {
+  // ApplyExternalIdentityChange 幂等应用外部身份数据变更。
+  rpc ApplyExternalIdentityChange(ApplyExternalIdentityChangeRequest)
+      returns (ApplyExternalIdentityChangeResponse);
+  // ApplyOrganizationChange 幂等应用外部组织数据变更。
+  rpc ApplyOrganizationChange(ApplyOrganizationChangeRequest)
+      returns (ApplyOrganizationChangeResponse);
+  // ApplyMembershipChange 幂等应用外部成员关系数据变更。
+  rpc ApplyMembershipChange(ApplyMembershipChangeRequest)
+      returns (ApplyMembershipChangeResponse);
+  // ReconcileTenantSnapshot 分页对账并修复指定租户的外部数据快照。
+  rpc ReconcileTenantSnapshot(ReconcileTenantSnapshotRequest)
+      returns (ReconcileTenantSnapshotResponse);
+  // GetReconciliationStatus 查询指定租户快照对账任务的执行状态。
+  rpc GetReconciliationStatus(GetReconciliationStatusRequest)
+      returns (GetReconciliationStatusResponse);
+}
+
+service AuditService {
+  // GetAuditRecord 查询指定审计记录的概要信息。
+  rpc GetAuditRecord(GetAuditRecordRequest) returns (GetAuditRecordResponse);
+  // ListAuditRecords 按条件和分页参数查询审计记录列表。
+  rpc ListAuditRecords(ListAuditRecordsRequest) returns (ListAuditRecordsResponse);
+  // GetAuthorizationExplanation 查询指定审计记录对应的授权决策依据。
+  rpc GetAuthorizationExplanation(GetAuthorizationExplanationRequest)
+      returns (GetAuthorizationExplanationResponse);
+}
+
+message ExternalChange {
+  string source = 1;
+  string externalEventId = 2;
+  int64 sourceVersion = 3;
+  google.protobuf.Timestamp occurredAt = 4;
+  string tenantMappingRef = 5;
+  string entityType = 6;
+  string externalEntityId = 7;
+  string operation = 8;
+  bytes payload = 9;
+  string payloadDigest = 10;
+}
+
+message ProvisioningResult {
+  string tenantId = 1;
+  string entityId = 2;
+  bool alreadyApplied = 3;
+  int64 sourceVersion = 4;
+  string status = 5;
+}
+
+message ApplyExternalIdentityChangeRequest {
+  TrustedAccessContext context = 1;
+  ExternalChange change = 2;
+}
+
+message ApplyExternalIdentityChangeResponse {
+  ProvisioningResult result = 1;
+}
+
+message ApplyOrganizationChangeRequest {
+  TrustedAccessContext context = 1;
+  ExternalChange change = 2;
+}
+
+message ApplyOrganizationChangeResponse {
+  ProvisioningResult result = 1;
+}
+
+message ApplyMembershipChangeRequest {
+  TrustedAccessContext context = 1;
+  ExternalChange change = 2;
+}
+
+message ApplyMembershipChangeResponse {
+  ProvisioningResult result = 1;
+}
+
+message ReconcileTenantSnapshotRequest {
+  TrustedAccessContext context = 1;
+  string source = 2;
+  string tenantMappingRef = 3;
+  string snapshotVersion = 4;
+  repeated ExternalChange changes = 5;
+  string checkpointToken = 6;
+  bool finalPage = 7;
+}
+
+message ReconcileTenantSnapshotResponse {
+  ReconciliationRunResource reconciliation = 1;
+  string nextCheckpointToken = 2;
+}
+
+message GetReconciliationStatusRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string reconciliationId = 3;
+}
+
+message GetReconciliationStatusResponse {
+  ReconciliationRunResource reconciliation = 1;
+}
+
+message ReconciliationRunResource {
+  string reconciliationId = 1;
+  string tenantId = 2;
+  string source = 3;
+  string snapshotVersion = 4;
+  string status = 5;
+  ReconciliationSummary summary = 6;
+  google.protobuf.Timestamp startedAt = 7;
+  google.protobuf.Timestamp completedAt = 8;
+  int32 revision = 9;
+}
+
+message ReconciliationSummary {
+  int64 received = 1;
+  int64 applied = 2;
+  int64 skipped = 3;
+  int64 failed = 4;
+}
+
+message AuditRecordResource {
+  string auditRecordId = 1;
+  string tenantId = 2;
+  string traceId = 3;
+  string principalId = 4;
+  string effectivePrincipalId = 5;
+  string resource = 6;
+  string action = 7;
+  string outcome = 8;
+  google.protobuf.Timestamp occurredAt = 9;
+}
+
+message GetAuditRecordRequest {
+  TrustedAccessContext context = 1;
+  string auditRecordId = 2;
+}
+
+message GetAuditRecordResponse {
+  AuditRecordResource auditRecord = 1;
+}
+
+message ListAuditRecordsRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string traceId = 3;
+  string principalId = 4;
+  string effectivePrincipalId = 5;
+  string resource = 6;
+  string action = 7;
+  string outcome = 8;
+  google.protobuf.Timestamp occurredFrom = 9;
+  google.protobuf.Timestamp occurredTo = 10;
+  int32 page = 11;
+  int32 pageSize = 12;
+}
+
+message ListAuditRecordsResponse {
+  repeated AuditRecordResource auditRecords = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 pageSize = 4;
+}
+
+message GetAuthorizationExplanationRequest {
+  TrustedAccessContext context = 1;
+  string auditRecordId = 2;
+}
+
+message GetAuthorizationExplanationResponse {
+  string decision = 1;
+  OrganizationScope effectiveScope = 2;
+  repeated string fieldRules = 3;
+  repeated string policyVersions = 4;
+  repeated string roleAssignmentIds = 5;
+  repeated string delegationIds = 6;
+  string approvalGrantId = 7;
+  int32 principalCredentialVersion = 8;
+  int32 organizationVersion = 9;
+  google.protobuf.Timestamp evaluatedAt = 10;
+  google.protobuf.Timestamp expiresAt = 11;
+}

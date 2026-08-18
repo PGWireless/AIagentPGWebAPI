@@ -1,0 +1,412 @@
+syntax = "proto3";
+
+package iam.v1;
+
+option go_package = "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam;v1";
+
+import "api/v1/iam/tenant_identity_access.proto";
+import "google/protobuf/timestamp.proto";
+
+service TenantAdministrationService {
+  // CreateTenant 创建租户，并按请求初始化首个管理员成员关系。
+  rpc CreateTenant(CreateTenantRequest) returns (CreateTenantResponse);
+  // GetTenant 查询指定租户的基本信息与当前状态。
+  rpc GetTenant(GetTenantRequest) returns (GetTenantResponse);
+  // ListTenants 按状态和分页条件查询租户列表。
+  rpc ListTenants(ListTenantsRequest) returns (ListTenantsResponse);
+  // UpdateTenant 更新指定租户的可变基本信息。
+  rpc UpdateTenant(UpdateTenantRequest) returns (UpdateTenantResponse);
+  // ChangeTenantStatus 按版本号变更指定租户的状态。
+  rpc ChangeTenantStatus(ChangeTenantStatusRequest) returns (ChangeTenantStatusResponse);
+  // BindTenantERP 将指定租户绑定到外部 ERP 企业。
+  rpc BindTenantERP(BindTenantERPRequest) returns (BindTenantERPResponse);
+}
+
+service OrganizationAdministrationService {
+  // CreateOrganizationUnit 在指定租户的组织树中创建组织单元。
+  rpc CreateOrganizationUnit(CreateOrganizationUnitRequest) returns (CreateOrganizationUnitResponse);
+  // GetOrganizationUnit 查询指定组织单元的详细信息。
+  rpc GetOrganizationUnit(GetOrganizationUnitRequest) returns (GetOrganizationUnitResponse);
+  // ListOrganizationTree 查询指定租户的组织树。
+  rpc ListOrganizationTree(ListOrganizationTreeRequest) returns (ListOrganizationTreeResponse);
+  // MoveOrganizationUnit 将指定组织单元移动到新的父节点下。
+  rpc MoveOrganizationUnit(MoveOrganizationUnitRequest) returns (MoveOrganizationUnitResponse);
+  // ChangeOrganizationUnitStatus 按版本号变更指定组织单元的状态。
+  rpc ChangeOrganizationUnitStatus(ChangeOrganizationUnitStatusRequest) returns (ChangeOrganizationUnitStatusResponse);
+}
+
+service PrincipalAdministrationService {
+  // CreateUserPrincipal 为用户创建可认证的主体。
+  rpc CreateUserPrincipal(CreateUserPrincipalRequest) returns (CreateUserPrincipalResponse);
+  // CreateSystemPrincipal 创建供系统内部使用的主体。
+  rpc CreateSystemPrincipal(CreateSystemPrincipalRequest) returns (CreateSystemPrincipalResponse);
+  // CreateWorkloadPrincipal 创建供工作负载使用的主体。
+  rpc CreateWorkloadPrincipal(CreateWorkloadPrincipalRequest) returns (CreateWorkloadPrincipalResponse);
+  // GetPrincipal 查询指定主体的详细信息。
+  rpc GetPrincipal(GetPrincipalRequest) returns (GetPrincipalResponse);
+  // ListPrincipals 按条件和分页参数查询主体列表。
+  rpc ListPrincipals(ListPrincipalsRequest) returns (ListPrincipalsResponse);
+  // ChangePrincipalStatus 按版本号变更指定主体的状态。
+  rpc ChangePrincipalStatus(ChangePrincipalStatusRequest) returns (ChangePrincipalStatusResponse);
+  // RotatePrincipalCredential 轮换指定主体的认证凭证。
+  rpc RotatePrincipalCredential(RotatePrincipalCredentialRequest) returns (RotatePrincipalCredentialResponse);
+}
+
+service MembershipAdministrationService {
+  // CreateMembership 创建主体与租户之间的成员关系。
+  rpc CreateMembership(CreateMembershipRequest) returns (CreateMembershipResponse);
+  // GetMembership 查询指定成员关系的详细信息。
+  rpc GetMembership(GetMembershipRequest) returns (GetMembershipResponse);
+  // ListMemberships 按条件和分页参数查询成员关系列表。
+  rpc ListMemberships(ListMembershipsRequest) returns (ListMembershipsResponse);
+  // ListLoginTenants 在登录前按业务用户标识返回可用于登录的租户基本信息。
+  rpc ListLoginTenants(ListLoginTenantsRequest) returns (ListLoginTenantsResponse);
+  // ChangeMembershipStatus 按版本号变更指定成员关系的状态。
+  rpc ChangeMembershipStatus(ChangeMembershipStatusRequest) returns (ChangeMembershipStatusResponse);
+  // BindMembershipERPUser 将指定成员关系绑定到外部 ERP 用户。
+  rpc BindMembershipERPUser(BindMembershipERPUserRequest) returns (BindMembershipERPUserResponse);
+}
+
+message Pagination {
+  int32 page = 1;
+  int32 pageSize = 2;
+}
+
+message PageInfo {
+  int32 page = 1;
+  int32 pageSize = 2;
+  int64 total = 3;
+}
+
+message ERPInfo {
+  string type = 1;
+  string enterpriseId = 2;
+}
+
+message TenantResource {
+  string tenantId = 1;
+  string name = 2;
+  ERPInfo erpInfo = 3;
+  string status = 4;
+  int32 organizationVersion = 5;
+  int32 revision = 6;
+  google.protobuf.Timestamp createdAt = 7;
+  google.protobuf.Timestamp updatedAt = 8;
+}
+
+message CreateTenantRequest {
+  TrustedAccessContext context = 1;
+  string name = 2;
+  string initialAdminPrincipalId = 3;
+}
+
+message CreateTenantResponse {
+  TenantResource tenant = 1;
+  MembershipResource initialAdminMembership = 2;
+}
+
+message GetTenantRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+}
+
+message GetTenantResponse {
+  TenantResource tenant = 1;
+}
+
+message ListTenantsRequest {
+  TrustedAccessContext context = 1;
+  Pagination pagination = 2;
+  string status = 3;
+}
+
+message ListTenantsResponse {
+  repeated TenantResource tenants = 1;
+  PageInfo pageInfo = 2;
+}
+
+message UpdateTenantRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string name = 3;
+  int32 revision = 4;
+}
+
+message UpdateTenantResponse {
+  TenantResource tenant = 1;
+}
+
+message ChangeTenantStatusRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string status = 3;
+  int32 revision = 4;
+}
+
+message ChangeTenantStatusResponse {
+  TenantResource tenant = 1;
+}
+
+message BindTenantERPRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  ERPInfo erpInfo = 3;
+  int32 revision = 4;
+}
+
+message BindTenantERPResponse {
+  TenantResource tenant = 1;
+}
+
+message OrganizationUnitResource {
+  string organizationUnitId = 1;
+  string tenantId = 2;
+  string parentId = 3;
+  string name = 4;
+  string type = 5;
+  string status = 6;
+  int32 revision = 7;
+  google.protobuf.Timestamp createdAt = 8;
+  google.protobuf.Timestamp updatedAt = 9;
+}
+
+message CreateOrganizationUnitRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string parentId = 3;
+  string name = 4;
+  string type = 5;
+}
+
+message CreateOrganizationUnitResponse {
+  OrganizationUnitResource organizationUnit = 1;
+}
+
+message GetOrganizationUnitRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string organizationUnitId = 3;
+}
+
+message GetOrganizationUnitResponse {
+  OrganizationUnitResource organizationUnit = 1;
+}
+
+message ListOrganizationTreeRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  bool includeDisabled = 3;
+}
+
+message ListOrganizationTreeResponse {
+  repeated OrganizationUnitResource organizationUnits = 1;
+  int32 organizationVersion = 2;
+}
+
+message MoveOrganizationUnitRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string organizationUnitId = 3;
+  string parentId = 4;
+  int32 revision = 5;
+}
+
+message MoveOrganizationUnitResponse {
+  OrganizationUnitResource organizationUnit = 1;
+}
+
+message ChangeOrganizationUnitStatusRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string organizationUnitId = 3;
+  string status = 4;
+  int32 revision = 5;
+}
+
+message ChangeOrganizationUnitStatusResponse {
+  OrganizationUnitResource organizationUnit = 1;
+}
+
+message UserResource {
+  string id = 1;
+  string userId = 2;
+  string status = 3;
+}
+
+message PrincipalResource {
+  string id = 1;
+  string principalId = 2;
+  string type = 3;
+  string subjectRef = 4;
+  string status = 5;
+  int32 credentialVersion = 6;
+  int32 revision = 7;
+  UserResource user = 8;
+  google.protobuf.Timestamp createdAt = 9;
+  google.protobuf.Timestamp updatedAt = 10;
+}
+
+message CreateUserPrincipalRequest {
+  TrustedAccessContext context = 1;
+  string userId = 2;
+  bytes password = 3;
+}
+
+message CreateUserPrincipalResponse {
+  PrincipalResource principal = 1;
+}
+
+message CreateSystemPrincipalRequest {
+  TrustedAccessContext context = 1;
+  string subjectRef = 2;
+}
+
+message CreateSystemPrincipalResponse {
+  PrincipalResource principal = 1;
+}
+
+message CreateWorkloadPrincipalRequest {
+  TrustedAccessContext context = 1;
+  string subjectRef = 2;
+}
+
+message CreateWorkloadPrincipalResponse {
+  PrincipalResource principal = 1;
+  bytes secret = 2;
+}
+
+message GetPrincipalRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string principalId = 3;
+}
+
+message GetPrincipalResponse {
+  PrincipalResource principal = 1;
+}
+
+message ListPrincipalsRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  Pagination pagination = 3;
+  string type = 4;
+  string status = 5;
+}
+
+message ListPrincipalsResponse {
+  repeated PrincipalResource principals = 1;
+  PageInfo pageInfo = 2;
+}
+
+message ChangePrincipalStatusRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string principalId = 3;
+  string status = 4;
+  int32 revision = 5;
+}
+
+message ChangePrincipalStatusResponse {
+  PrincipalResource principal = 1;
+}
+
+message RotatePrincipalCredentialRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string principalId = 3;
+  bytes newSecret = 4;
+  int32 revision = 5;
+}
+
+message RotatePrincipalCredentialResponse {
+  PrincipalResource principal = 1;
+  bytes secret = 2;
+}
+
+message ERPUserInfo {
+  string userId = 1;
+  string thirdPartyUserId = 2;
+}
+
+message MembershipResource {
+  string membershipId = 1;
+  string tenantId = 2;
+  string principalId = 3;
+  string userId = 4;
+  ERPUserInfo erpUserInfo = 5;
+  string status = 6;
+  int32 revision = 7;
+  google.protobuf.Timestamp createdAt = 8;
+  google.protobuf.Timestamp updatedAt = 9;
+}
+
+message CreateMembershipRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string principalId = 3;
+  string userId = 4;
+}
+
+message CreateMembershipResponse {
+  MembershipResource membership = 1;
+}
+
+message GetMembershipRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string membershipId = 3;
+}
+
+message GetMembershipResponse {
+  MembershipResource membership = 1;
+}
+
+message ListMembershipsRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  Pagination pagination = 3;
+  string status = 4;
+  string principalId = 5;
+}
+
+message ListMembershipsResponse {
+  repeated MembershipResource memberships = 1;
+  PageInfo pageInfo = 2;
+}
+
+message LoginTenant {
+  string id = 1;
+  string name = 2;
+}
+
+message ListLoginTenantsRequest {
+  string userId = 1;
+}
+
+message ListLoginTenantsResponse {
+  repeated LoginTenant tenants = 1;
+}
+
+message ChangeMembershipStatusRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string membershipId = 3;
+  string status = 4;
+  int32 revision = 5;
+}
+
+message ChangeMembershipStatusResponse {
+  MembershipResource membership = 1;
+}
+
+message BindMembershipERPUserRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string membershipId = 3;
+  ERPUserInfo erpUserInfo = 4;
+  int32 revision = 5;
+}
+
+message BindMembershipERPUserResponse {
+  MembershipResource membership = 1;
+}

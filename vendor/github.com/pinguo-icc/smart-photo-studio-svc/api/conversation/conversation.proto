@@ -1,0 +1,273 @@
+syntax = "proto3";
+
+package conversation;
+
+option go_package = "github.com/pinguo-icc/smart-photo-studio-svc/api/conversation;conversation";
+
+import "api/pagination/pagination.proto";
+import "google/protobuf/timestamp.proto";
+
+// ConversationService 提供会话详情、列表、历史记录查询与消息发送能力。
+service ConversationService {
+  // GetConversation 查询当前访问主体可见的指定会话详情。
+  rpc GetConversation(GetConversationRequest) returns (GetConversationResponse);
+  // ListConversations 查询当前访问主体可见的会话列表。
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+  // ListConversationRecords 查询指定会话的历史记录。
+  rpc ListConversationRecords(ListConversationRecordsRequest) returns (ListConversationRecordsResponse);
+  // SendMessage 向已有会话发送消息，或创建新会话并发送首条消息。
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+  // GetUploadCredential 获取OSS上传凭证。
+  rpc GetUploadCredential(GetUploadCredentialRequest) returns (GetUploadCredentialResponse);
+}
+
+// UploadCredentialType 上传凭证类型。
+enum UploadCredentialType {
+  // UPLOAD_CREDENTIAL_TYPE_UNSPECIFIED 未指定。
+  UPLOAD_CREDENTIAL_TYPE_UNSPECIFIED = 0;
+  // POST_FORM 阿里云 PostForm 表单上传凭证。
+  UPLOAD_CREDENTIAL_TYPE_POST_FORM = 1;
+  // STS 阿里云 STS 临时凭证。
+  UPLOAD_CREDENTIAL_TYPE_STS = 2;
+  // PRESIGNED_URL 预签名 PUT 地址。
+  UPLOAD_CREDENTIAL_TYPE_PRESIGNED_URL = 3;
+}
+
+// GetUploadCredentialRequest 是获取OSS上传凭证的请求。
+message GetUploadCredentialRequest {
+  // uploadType 上传分类，仅作对象 key 前缀，不校验白名单。
+  string uploadType = 1;
+  // credentialType 上传凭证类型。
+  UploadCredentialType credentialType = 2;
+  // fileName 文件名，用于提取扩展名。
+  string fileName = 3;
+  // etag 文件唯一标识。
+  string etag = 4;
+  // fileSize 文件大小（字节）。
+  int64 fileSize = 5;
+  // contentType 预签名上传的 Content-Type，仅用于 PRESIGNED_URL。
+  string contentType = 6;
+}
+
+// GetUploadCredentialResponse 是获取OSS上传凭证的响应。
+message GetUploadCredentialResponse {
+  // uri 上传完成后用于引用该文件的URI。
+  string uri = 1;
+  // credential 上传凭证。
+  oneof credential {
+    // postForm 是 PostForm 表单上传凭证。
+    PostFormCredential postForm = 2;
+    // sts 是 STS 临时凭证。
+    StsCredential sts = 3;
+    // presignedUrl 是预签名 PUT 地址。
+    PresignedURLCredential presignedUrl = 4;
+  }
+}
+
+// PostFormCredential 是 PostForm 表单上传凭证。
+message PostFormCredential {
+  // uploadToken 表单上传凭证（JSON，含 accessKeyId/signature/policy/key/host）。
+  string uploadToken = 1;
+  // upHost 上传主机。
+  string upHost = 2;
+  // expireAt 过期时间（秒级 Unix 时间戳）。
+  int64 expireAt = 3;
+}
+
+// StsCredential 是 STS 临时凭证。
+message StsCredential {
+  // uploadToken STS 临时凭证（JSON，含 accessKeyId/accessKeySecret/securityToken/expiration）。
+  string uploadToken = 1;
+  // upHost 公网上传主机。
+  string upHost = 2;
+  // innerDomain 内网访问域名。
+  string innerDomain = 3;
+  // expireAt 过期时间（秒级 Unix 时间戳）。
+  int64 expireAt = 4;
+}
+
+// PresignedURLCredential 是预签名 PUT 上传地址。
+message PresignedURLCredential {
+  // preSignedURL 预签名 PUT 地址。
+  string preSignedURL = 1;
+  // method 请求方法（PUT）。
+  string method = 2;
+  // headers 请求头，非空时上传需携带。
+  map<string, string> headers = 3;
+}
+
+// GetConversationRequest 是会话详情查询请求。
+message GetConversationRequest {
+  // conversationId 是待查询的会话标识。
+  string conversationId = 1;
+}
+
+// ListConversationsRequest 是会话列表查询请求。
+message ListConversationsRequest {
+  // page 是从 1 开始的页码，未指定时使用默认值。
+  int32 page = 1;
+  // pageSize 是每页数量，未指定时使用默认值。
+  int32 pageSize = 2;
+  // status 是待筛选的会话状态。
+  string status = 3;
+  // agentId 是待筛选的智能体标识，未指定时不按智能体筛选。
+  string agentId = 4;
+}
+
+// ConversationParticipantEntity 是返回给客户端的会话参与方。
+message ConversationParticipantEntity {
+  // principalId 是参与方主体标识。
+  string principalId = 1;
+  // principalType 是参与方主体类型。
+  string principalType = 2;
+  // displayName 是参与方显示名称。
+  string displayName = 3;
+  // avatarRef 是参与方头像对象引用。
+  string avatarRef = 4;
+}
+
+// ConversationLastRecordEntity 是会话最新一条记录的摘要。
+message ConversationLastRecordEntity {
+  // recordId 是记录标识。
+  string recordId = 1;
+  // sequence 是记录在会话内的递增序号。
+  int64 sequence = 2;
+  // recordType 是记录类型。
+  string recordType = 3;
+  // senderType 是发送者类型。
+  string senderType = 4;
+  // senderId 是发送者主体标识。
+  string senderId = 5;
+  // preview 是记录内容摘要。
+  string preview = 6;
+  // createdAt 是记录创建时间。
+  google.protobuf.Timestamp createdAt = 7;
+}
+
+// ConversationEntity 是返回给客户端的会话信息。
+message ConversationEntity {
+  // id 是会话标识。
+  string id = 1;
+  // title 是会话标题。
+  string title = 2;
+  // status 是会话状态。
+  string status = 3;
+  // participants 是会话参与方列表。
+  repeated ConversationParticipantEntity participants = 4;
+  // lastRecord 是会话最新一条记录的摘要。
+  ConversationLastRecordEntity lastRecord = 5;
+  // unreadCount 是当前访问主体的未读记录数。
+  int64 unreadCount = 6;
+  // createdAt 是会话创建时间。
+  google.protobuf.Timestamp createdAt = 7;
+  // updatedAt 是会话更新时间。
+  google.protobuf.Timestamp updatedAt = 8;
+  // agentId 是处理该会话的智能体标识。
+  string agentId = 9;
+}
+
+// GetConversationResponse 是会话详情查询响应。
+message GetConversationResponse {
+  // conversation 是当前访问主体可见的会话详情。
+  ConversationEntity conversation = 1;
+}
+
+// ListConversationsResponse 是会话列表查询响应。
+message ListConversationsResponse {
+  // items 是当前页的会话列表。
+  repeated ConversationEntity items = 1;
+  // pagination 是分页信息。
+  pagination.Pagination pagination = 2;
+}
+
+// ListConversationRecordsRequest 是会话历史记录查询请求。
+message ListConversationRecordsRequest {
+  // conversationId 是待查询的会话标识。
+  string conversationId = 1;
+  // beforeSequence 用于查询该序号之前的记录，0 表示从最新记录开始。
+  int64 beforeSequence = 2;
+  // limit 是本次最多返回的记录数量。
+  int32 limit = 3;
+}
+
+// ConversationAttachmentEntity 是返回给客户端的消息附件。
+message ConversationAttachmentEntity {
+  // attachmentId 是附件标识。
+  string attachmentId = 1;
+  // name 是附件名称。
+  string name = 2;
+  // mimeType 是附件的 MIME 类型。
+  string mimeType = 3;
+  // size 是附件字节数。
+  int64 size = 4;
+  // objectRef 是附件对象存储引用，并受字段权限控制。
+  string objectRef = 5;
+}
+
+// ConversationRecordContentEntity 是返回给客户端的消息内容。
+message ConversationRecordContentEntity {
+  // contentType 是消息内容类型。
+  string contentType = 1;
+  // text 是消息文本。
+  string text = 2;
+  // attachments 是消息附件列表。
+  repeated ConversationAttachmentEntity attachments = 3;
+}
+
+// ConversationRecordEntity 是返回给客户端的会话记录。
+message ConversationRecordEntity {
+  // id 是记录标识。
+  string id = 1;
+  // conversationId 是所属会话标识。
+  string conversationId = 2;
+  // sequence 是记录在会话内的递增序号。
+  int64 sequence = 3;
+  // recordType 是记录类型。
+  string recordType = 4;
+  // senderType 是发送者类型。
+  string senderType = 5;
+  // senderId 是发送者主体标识。
+  string senderId = 6;
+  // senderDisplayName 是发送者显示名称。
+  string senderDisplayName = 7;
+  // content 是记录承载的消息内容。
+  ConversationRecordContentEntity content = 8;
+  // createdAt 是记录创建时间。
+  google.protobuf.Timestamp createdAt = 9;
+  // agentRunStatus 是该消息对应的智能体运行终态；failed 表示未生成回复。
+  string agentRunStatus = 10;
+  // agentRunErrorCode 是智能体运行失败时返回的稳定错误码。
+  string agentRunErrorCode = 11;
+}
+
+// ListConversationRecordsResponse 是会话历史记录查询响应。
+message ListConversationRecordsResponse {
+  // items 是按时间正序返回的记录列表。
+  repeated ConversationRecordEntity items = 1;
+  // nextBeforeSequence 是下一页查询使用的游标。
+  int64 nextBeforeSequence = 2;
+  // hasMore 表示是否还有更早的记录。
+  bool hasMore = 3;
+}
+
+// SendMessageRequest 是发送会话消息的请求。
+message SendMessageRequest {
+  reserved 2;
+  reserved "title";
+  // conversationId 是目标会话标识；为空时创建新会话。
+  string conversationId = 1;
+  // content 是待发送的消息内容。
+  ConversationRecordContentEntity content = 3;
+  // idempotencyKey 是客户端生成的幂等键，用于确保重试返回原消息。
+  string idempotencyKey = 4;
+  // agentId 是处理该会话的智能体标识。
+  string agentId = 5;
+}
+
+// SendMessageResponse 是发送会话消息的响应。
+message SendMessageResponse {
+  // conversation 是发送成功后的会话信息。
+  ConversationEntity conversation = 1;
+  // record 是本次写入的会话记录。
+  ConversationRecordEntity record = 2;
+}

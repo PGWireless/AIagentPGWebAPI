@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package api;
+
+option go_package = "github.com/pinguo-icc/operational-materials-v2-svc/api;api";
+
+message ID {
+    string id = 1;
+}
+
+message TypeID {
+    string id = 1;
+}
+
+message ClientVersion {
+    string          min         = 1;
+    string          max         = 2;
+    repeated string unsupported = 4;
+}

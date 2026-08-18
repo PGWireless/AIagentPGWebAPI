@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package agent;
+
+option go_package = "github.com/pinguo-icc/smart-photo-studio-svc/api/agent;agent";
+
+// AgentService 提供专家 Agent 相关的查询接口。
+service AgentService {
+    // GetAgentExportFeatureTags 返回所有专家 Agent 的 featureTags。
+    rpc GetAgentExportFeatureTags(GetAgentExportFeatureTagsRequest)
+        returns (GetAgentExportFeatureTagsResponse);
+}
+
+message GetAgentExportFeatureTagsRequest {}
+
+message GetAgentExportFeatureTagsResponse {
+    // featureTags 是所有专家 Agent 的 featureTags 列表。
+    repeated ExportFeatureTag featureTags = 1;
+}
+
+message ExportFeatureTag {
+    // label 是 featureTag 的展示标签。
+    string label = 1;
+    // value 是 featureTag 的值。
+    string value = 2;
+}

@@ -1,0 +1,28 @@
+package fieldvalue2
+
+const (
+	fNameBool                  = "bool"
+	fNameBoolArray             = "boolArray"
+	fNameText                  = "text"
+	fNameTextArray             = "textArray"
+	fNameNumberInt             = "numberInt"
+	fNameNumberIntArray        = "numberIntArray"
+	fNameNumberFloat           = "numberFloat"
+	fNameNumberFloatArray      = "numberFloatArray"
+	fNameFile                  = "file"
+	fNameImage                 = "image"
+	fNameVideo                 = "video"
+	fNameReference             = "reference"
+	fNameVersion               = "version"
+	fNamePackInfo              = "packInfo"
+	fNameGotoLink              = "gotoLink"
+	fNamePeriod                = "period"
+	fNameClientLocale          = "clientLocale"
+	fNameFieldValues           = "fieldValues"
+	fNameContentSort           = "contentSort"
+	fNameContentSource         = "contentSource"
+	fNameMFieldValue           = "mFieldValue"
+	fNamePrice                 = "price"
+	fNameRecommendSystem       = "recommendSystem"
+	fNameGradientContentSource = "gradientContentSource"
+)

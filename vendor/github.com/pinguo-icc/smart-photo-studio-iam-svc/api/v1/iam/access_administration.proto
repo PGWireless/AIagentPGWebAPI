@@ -1,0 +1,312 @@
+syntax = "proto3";
+
+package iam.v1;
+
+option go_package = "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam;v1";
+
+import "api/v1/iam/administration.proto";
+import "api/v1/iam/tenant_identity_access.proto";
+import "google/protobuf/timestamp.proto";
+
+service AccessAdministrationService {
+  // CreatePolicyVersion 为权限策略创建不可变的新版本。
+  rpc CreatePolicyVersion(CreatePolicyVersionRequest) returns (CreatePolicyVersionResponse);
+  // ActivatePolicyVersion 激活指定权限策略版本，使其参与授权计算。
+  rpc ActivatePolicyVersion(ActivatePolicyVersionRequest) returns (ActivatePolicyVersionResponse);
+  // RetirePolicyVersion 停用指定权限策略版本，使其不再参与新的授权计算。
+  rpc RetirePolicyVersion(RetirePolicyVersionRequest) returns (RetirePolicyVersionResponse);
+  // GetPolicyVersion 查询指定权限策略版本的详细信息。
+  rpc GetPolicyVersion(GetPolicyVersionRequest) returns (GetPolicyVersionResponse);
+  // ListPolicyVersions 按条件和分页参数查询权限策略版本列表。
+  rpc ListPolicyVersions(ListPolicyVersionsRequest) returns (ListPolicyVersionsResponse);
+
+  // CreateRole 创建角色并绑定指定的权限策略版本。
+  rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse);
+  // GetRole 查询指定角色的详细信息。
+  rpc GetRole(GetRoleRequest) returns (GetRoleResponse);
+  // ListRoles 按条件和分页参数查询角色列表。
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
+  // UpdateRolePolicyBindings 按版本号更新指定角色绑定的权限策略版本。
+  rpc UpdateRolePolicyBindings(UpdateRolePolicyBindingsRequest) returns (UpdateRolePolicyBindingsResponse);
+  // ChangeRoleStatus 按版本号变更指定角色的状态。
+  rpc ChangeRoleStatus(ChangeRoleStatusRequest) returns (ChangeRoleStatusResponse);
+
+  // AssignRole 在指定组织范围内为成员分配角色。
+  rpc AssignRole(AssignRoleRequest) returns (AssignRoleResponse);
+  // ListRoleAssignments 按条件和分页参数查询角色分配记录。
+  rpc ListRoleAssignments(ListRoleAssignmentsRequest) returns (ListRoleAssignmentsResponse);
+  // RevokeRoleAssignment 撤销指定的角色分配记录。
+  rpc RevokeRoleAssignment(RevokeRoleAssignmentRequest) returns (RevokeRoleAssignmentResponse);
+}
+
+service DelegationService {
+  // CreateDelegation 创建主体之间受资源、操作和组织范围约束的授权委托。
+  rpc CreateDelegation(CreateDelegationRequest) returns (CreateDelegationResponse);
+  // GetDelegation 查询指定授权委托的详细信息。
+  rpc GetDelegation(GetDelegationRequest) returns (GetDelegationResponse);
+  // ListDelegations 按条件和分页参数查询授权委托列表。
+  rpc ListDelegations(ListDelegationsRequest) returns (ListDelegationsResponse);
+  // RevokeDelegation 撤销指定的授权委托。
+  rpc RevokeDelegation(RevokeDelegationRequest) returns (RevokeDelegationResponse);
+}
+
+message PermissionPolicyResource {
+  string policyVersionId = 1;
+  string policyLogicalId = 2;
+  int32 version = 3;
+  string tenantId = 4;
+  string resourcePattern = 5;
+  string action = 6;
+  string effect = 7;
+  string condition = 8;
+  repeated string fieldRules = 9;
+  string status = 10;
+  string digest = 11;
+  int32 revision = 12;
+  google.protobuf.Timestamp createdAt = 13;
+  google.protobuf.Timestamp activatedAt = 14;
+  google.protobuf.Timestamp retiredAt = 15;
+}
+
+message CreatePolicyVersionRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string policyLogicalId = 3;
+  int32 version = 4;
+  string resourcePattern = 5;
+  string action = 6;
+  string effect = 7;
+  string condition = 8;
+  repeated string fieldRules = 9;
+}
+
+message CreatePolicyVersionResponse {
+  PermissionPolicyResource policy = 1;
+}
+
+message ActivatePolicyVersionRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string policyVersionId = 3;
+  int32 revision = 4;
+}
+
+message ActivatePolicyVersionResponse {
+  PermissionPolicyResource policy = 1;
+}
+
+message RetirePolicyVersionRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string policyVersionId = 3;
+  int32 revision = 4;
+}
+
+message RetirePolicyVersionResponse {
+  PermissionPolicyResource policy = 1;
+}
+
+message GetPolicyVersionRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string policyVersionId = 3;
+}
+
+message GetPolicyVersionResponse {
+  PermissionPolicyResource policy = 1;
+}
+
+message ListPolicyVersionsRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string policyLogicalId = 3;
+  string status = 4;
+  Pagination pagination = 5;
+}
+
+message ListPolicyVersionsResponse {
+  repeated PermissionPolicyResource policies = 1;
+  PageInfo pageInfo = 2;
+}
+
+message RoleResource {
+  string roleId = 1;
+  string tenantId = 2;
+  string name = 3;
+  repeated string policyVersionIds = 4;
+  string status = 5;
+  int32 revision = 6;
+  google.protobuf.Timestamp createdAt = 7;
+  google.protobuf.Timestamp updatedAt = 8;
+}
+
+message CreateRoleRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string name = 3;
+  repeated string policyVersionIds = 4;
+}
+
+message CreateRoleResponse {
+  RoleResource role = 1;
+}
+
+message GetRoleRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string roleId = 3;
+}
+
+message GetRoleResponse {
+  RoleResource role = 1;
+}
+
+message ListRolesRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string status = 3;
+  Pagination pagination = 4;
+}
+
+message ListRolesResponse {
+  repeated RoleResource roles = 1;
+  PageInfo pageInfo = 2;
+}
+
+message UpdateRolePolicyBindingsRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string roleId = 3;
+  repeated string policyVersionIds = 4;
+  int32 revision = 5;
+}
+
+message UpdateRolePolicyBindingsResponse {
+  RoleResource role = 1;
+}
+
+message ChangeRoleStatusRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string roleId = 3;
+  string status = 4;
+  int32 revision = 5;
+}
+
+message ChangeRoleStatusResponse {
+  RoleResource role = 1;
+}
+
+message RoleAssignmentResource {
+  string roleAssignmentId = 1;
+  string tenantId = 2;
+  string membershipId = 3;
+  string roleId = 4;
+  OrganizationScope organizationScope = 5;
+  google.protobuf.Timestamp expiresAt = 6;
+  string status = 7;
+  int32 revision = 8;
+  google.protobuf.Timestamp createdAt = 9;
+  google.protobuf.Timestamp updatedAt = 10;
+}
+
+message AssignRoleRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string membershipId = 3;
+  string roleId = 4;
+  OrganizationScope organizationScope = 5;
+  google.protobuf.Timestamp expiresAt = 6;
+}
+
+message AssignRoleResponse {
+  RoleAssignmentResource roleAssignment = 1;
+  bool alreadyExisted = 2;
+}
+
+message ListRoleAssignmentsRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string membershipId = 3;
+  string status = 4;
+  Pagination pagination = 5;
+}
+
+message ListRoleAssignmentsResponse {
+  repeated RoleAssignmentResource roleAssignments = 1;
+  PageInfo pageInfo = 2;
+}
+
+message RevokeRoleAssignmentRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string roleAssignmentId = 3;
+}
+
+message RevokeRoleAssignmentResponse {
+  RoleAssignmentResource roleAssignment = 1;
+}
+
+message DelegationResource {
+  string delegationId = 1;
+  string tenantId = 2;
+  string grantorPrincipalId = 3;
+  string granteePrincipalId = 4;
+  string resourcePattern = 5;
+  repeated string permittedActions = 6;
+  OrganizationScope organizationScope = 7;
+  google.protobuf.Timestamp expiresAt = 8;
+  string status = 9;
+  int32 revision = 10;
+  google.protobuf.Timestamp createdAt = 11;
+  google.protobuf.Timestamp updatedAt = 12;
+  repeated string parentDelegationIds = 13;
+}
+
+message CreateDelegationRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string grantorPrincipalId = 3;
+  string granteePrincipalId = 4;
+  string resourcePattern = 5;
+  repeated string permittedActions = 6;
+  OrganizationScope organizationScope = 7;
+  google.protobuf.Timestamp expiresAt = 8;
+}
+
+message CreateDelegationResponse {
+  DelegationResource delegation = 1;
+}
+
+message GetDelegationRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string delegationId = 3;
+}
+
+message GetDelegationResponse {
+  DelegationResource delegation = 1;
+}
+
+message ListDelegationsRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string principalId = 3;
+  string status = 4;
+  Pagination pagination = 5;
+}
+
+message ListDelegationsResponse {
+  repeated DelegationResource delegations = 1;
+  PageInfo pageInfo = 2;
+}
+
+message RevokeDelegationRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string delegationId = 3;
+}
+
+message RevokeDelegationResponse {
+  DelegationResource delegation = 1;
+}

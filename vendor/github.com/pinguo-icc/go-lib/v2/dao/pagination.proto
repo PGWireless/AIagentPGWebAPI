@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package pagination;
+
+option go_package = "github.com/pinguo-icc/go-lib/dao;dao";
+
+
+message SortField {
+    string name = 1;
+    string direction = 2;
+}
+
+message Pagination {
+    int32 page = 2;
+    int32 pageSize = 3;
+    int32 totalPage = 5;
+    int32 total = 1;
+    repeated SortField sortFields = 4;
+}

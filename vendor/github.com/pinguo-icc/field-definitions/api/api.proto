@@ -1,0 +1,449 @@
+syntax = "proto3";
+
+// import "google/api/annotations.proto";
+// import "google/protobuf/wrappers.proto";
+// import "google/protobuf/any.proto";
+import "google/protobuf/empty.proto";
+import "github.com/pinguo-icc/kratos-library/v2@v2.4.8/api/pagination/pagination.proto";
+
+package api;
+
+option go_package = "github.com/pinguo-icc/field-definitions/api;api";
+
+// 字段所属分类
+enum FieldCategory {
+    _x                  = 0;
+    Material            = 1;   // 素材
+    MaterialCate        = 2;   // 素材分类
+    OperationalActivity = 3;   // 运营活动
+    HTML5               = 4;   // h5 类型
+    UGCContentTag       = 5;   // ugc内容标签
+    UGCContent          = 6;   // ugc内容类型
+    UGCCategory         = 7;   // ugc分类类型
+    UGCCreatorTag       = 8;   // ugc创作者标签
+    OPSTag              = 9;   // ops标签
+    Product             = 10;  // 商品
+    ProductCate         = 11;  // 商品分类
+}
+
+// 系统内置字段类型
+enum SystemFieldType {
+    _xx                   = 0;
+    Name                  = 1;
+    ValidDuration         = 2;
+    Platform              = 3;
+    Vip                   = 4;
+    ClientVersion         = 5;
+    ClientLocale          = 6;
+    Priority              = 7;
+    Parent                = 8;  // 素材类型下的上级分类
+    Tag                   = 9;
+    DataType              = 10;  // 内容数据类型字段类型
+    SortRule              = 11;  // 内容分类类型排序规则系统字段类型
+    ContentSource         = 12;  // 内容分类类型内容来源规则字段
+    LimitNum              = 13;  // 内容分类拉去内容数量限制系统字段
+    Summary               = 14;  // 素材摘要类型
+    SystemText            = 15;  // 字符串类型
+    SubscribeType         = 16;  // 订阅类型
+    Price                 = 17;  // 价格
+    FreeTrial             = 18;  // 免费试用
+    ContinuousSub         = 19;  // 连续订阅
+    RecommendSystem       = 20;  // 推荐系统
+    GradientContentSource = 21;  // 梯度曝光内容来源
+}
+
+// 自定义字段类型
+enum CustomizedFieldType {
+    _xxx              = 0;
+    Text              = 1;
+    NumberRange       = 2;
+    Datetime          = 3;
+    Enumeration       = 4;
+    Image             = 5;
+    File              = 6;
+    MaterialReference = 7;  // 引用类型：素材引用商品，或者素材引用素材，或者商品引用商品
+    Video             = 8;
+    Goto              = 9;
+    TagType           = 10;
+    Number            = 11;
+    Color             = 12;
+    DataTyp           = 13;
+}
+
+// 适用平台类型
+enum PlatformType {
+    AllPlatform = 0;
+    IOS         = 1;
+    Android     = 2;
+}
+
+enum EditType {
+    _EditType = 0;
+    Enable    = 1;  // 允许修改
+    Disable   = 2;  // 禁止修改
+}
+
+// 自定义文本字段的配置
+message CustomizedTextConfig {
+    enum Type {
+        _x     = 0;
+        Single = 1;  // 单行文本
+        Multi  = 2;  // 多行文本
+    }
+
+    Type     type = 1;
+    string   hint = 2;
+    EditType edit = 3;  // 编辑类型
+}
+
+// 自定义数值区间的配置
+message CustomizedNumberRangeConfig {}
+
+// 自定义日期时间字段的配置
+message CustomizedDatetimeConfig {
+    enum Type {
+        _x    = 0;
+        Point = 1;
+        Range = 2;  // 时间区间
+    }
+
+    Type type = 1;
+}
+
+// 自定义枚举字段的选项
+message EnumItem {
+    string label = 1;
+    string value = 2;
+}
+
+// 自定义枚举字段的配置
+message CustomizedEnumerationConfig {
+    bool              isMultiple = 1;
+    repeated EnumItem items      = 2;
+    int32             valueType  = 3;
+}
+
+// 自定义文件字段的配置
+message CustomizedFileConfig {
+    repeated string supportedExt = 1;
+}
+
+// 宽高
+message ImageSize {
+    int32 width  = 1;
+    int32 height = 2;
+}
+
+// 自定义图片字段的配置
+message CustomizedImageConfig {
+    repeated ImageSize supportedSize = 1;
+    repeated string    supportedExt  = 2;
+}
+
+// 自定义引用字段配置，因为之前只支持素材，取名还是素材不做修改避免刷数据
+message CustomizedMaterialReferenceConfig {
+    string id     = 1;
+    bool   isPack = 2;
+    string type   = 3;  // 空字符串(兼容老数据)或material代表素材，product代表引用商品
+}
+
+// 自定义视频字段的配置
+message CustomizedVideoConfig {
+    repeated string supportedExt = 1;
+}
+
+// 自定义 goto 字段的配置
+message CustomizedGotoConfig {
+    enum Type {
+        Unknown  = 0;
+        Text     = 1;  // 文本输入框
+        Material = 2;  // 素材
+        HTML5    = 3;  // html5
+    }
+    repeated Type   enabledTypes  = 1;
+    repeated string materialCodes = 2;  // 支持的素材类型
+}
+
+// 自定义标签字段的配置
+message CustomizedTagConfig {
+    string type = 1;
+}
+
+message CustomizedDataTypeConfig {
+    repeated EnumItem items     = 2;
+    int32             valueType = 3;
+}
+
+// 自定义标签字段的配置
+message CustomizedNumberConfig {
+    enum Type {
+        Unknown = 0;
+        Int     = 1;  // 整数
+        Float   = 2;  // 浮点数
+    }
+    Type   type = 1;
+    string hint = 2;
+}
+
+// 自定义标签字段的配置
+message CustomizedColorConfig {}
+
+// 配置化的字段
+message Field {
+    string              code                = 1;
+    string              name                = 2;
+    string              comment             = 3;
+    bool                required            = 4;
+    bool                isSystematized      = 5;
+    bool                isLocalized         = 6;
+    SystemFieldType     sysFieldType        = 7;
+    CustomizedFieldType customizedFieldType = 8;
+    oneof               data {
+        CustomizedTextConfig              text              = 9;
+        CustomizedNumberRangeConfig       numberRange       = 10;
+        CustomizedDatetimeConfig          datetime          = 11;
+        CustomizedEnumerationConfig       enumeration       = 12;
+        CustomizedFileConfig              file              = 13;
+        CustomizedImageConfig             image             = 14;
+        CustomizedMaterialReferenceConfig materialReference = 15;
+        CustomizedVideoConfig             video             = 16;
+        CustomizedGotoConfig goto                           = 17;
+        CustomizedTagConfig      tag                        = 18;
+        CustomizedNumberConfig   number                     = 19;
+        CustomizedColorConfig    color                      = 20;
+        CustomizedDataTypeConfig dataType                   = 21;
+    }
+    PlatformType platform = 22;
+    bool         hide     = 23;
+}
+
+// ReservedField 系统保留字段
+message ReservedField {
+    string code = 1;
+}
+
+// 字段表定义
+message FieldsDefinition {
+    message Configs {
+        // 系统字段中的 name 是否唯一
+        // name 唯一指其在 scope （platform） 下不可重复
+        bool                      systemFieldNameIsUnique = 1;
+        string                    coverCode               = 2;   // 封面图使用的字段 code
+        string                    childRefCode            = 3;   // 子节点关联字段名,如素材包->素材
+        repeated string           packageCodes            = 4;   // 支持的打包字段
+        GotoParam                 gotoParam               = 5;   // goto参数设置
+        repeated Statistic        statistics              = 6;   // 内容统计指标集合
+        repeated CorrelationID    correlationIDs          = 7;   // 内容模型关联标签
+        SummaryConfig             summary                 = 8;   // 摘要配置
+        repeated SupplementalData externalData            = 9;   // 外部数据字段管理
+        repeated ReservedField    systemReservedFields    = 10;  // 系统保留字段
+        ProductSPU                productSpu              = 11;  // 商品字段表的商品类型
+        string                    uiConfig                = 12;  // 前端界面配置
+    }
+    string         id     = 1;
+    string         name   = 2;
+    string         scope  = 3;
+    FieldCategory  type   = 4;
+    repeated Field fields = 5;
+    Configs        config = 6;
+    int32          pos    = 7;
+}
+
+message CorrelationID {
+    string        id   = 1;
+    FieldCategory type = 2;  // 表示关联id的字段类型
+}
+
+message GotoParamVar {
+    string code      = 1;
+    string paramName = 2;
+}
+
+message GotoParam {
+    string                iOS           = 1;
+    string                android       = 2;
+    repeated GotoParamVar iOSParams     = 3;
+    repeated GotoParamVar androidParams = 4;
+}
+
+// 字段表定义
+message FieldsDefinitionWithDefault {
+    message Configs {
+        // 系统字段中的 name 是否唯一
+        // name 唯一指其在 scope （platform） 下不可重复
+        bool                      systemFieldNameIsUnique = 1;
+        string                    coverCode               = 2;   // 封面图使用的字段 code
+        string                    childRefCode            = 3;   // 子节点关联字段名,如素材包->素材
+        repeated string           packageCodes            = 4;   // 支持的打包字段
+        GotoParam                 gotoParam               = 5;   // goto参数设置
+        repeated Statistic        statistics              = 6;   // 内容统计指标集合
+        repeated CorrelationID    correlationIDs          = 7;   // 内容模型关联标签
+        SummaryConfig             summary                 = 8;   // 摘要配置
+        repeated SupplementalData externalData            = 9;   // 外部数据字段管理
+        repeated ReservedField    systemReservedFields    = 10;  // 系统保留字段
+        ProductSPU                productSpu              = 11;  // 商品字段表的商品类型
+        string                    uiConfig                = 12; //前端UI展示配置
+    }
+    string         id     = 1;
+    string         name   = 2;
+    string         scope  = 3;
+    FieldCategory  type   = 4;
+    repeated Field fields = 5;
+    Configs        config = 6;
+    bytes default         = 7;
+    int64 pos             = 8;
+}
+
+message Statistic {
+    string id         = 1;
+    string name       = 2;
+    string code       = 3;
+    string desc       = 4;
+    string event      = 5;  // type= 0时 为必填项 为1时设置为固定的事件类型，服务端自动添加
+    string mode       = 6;  // type= 0时 为必填项
+    bool   repeat     = 7;
+    int32  type       = 8;   // 0 事件上报, 1 数据源获取
+    string dataSource = 9;   // 数据源 type=1时必填
+    string dataColumn = 10;  // 数据列 type=1时必填
+}
+
+message SupplementalData {
+    string id         = 1;
+    string name       = 2;
+    string code       = 3;
+    string type       = 4;
+    string desc       = 5;
+    string dataColumn = 6;
+    string dataSource = 7;
+}
+
+message ExternalData {
+    repeated SupplementalData externalData = 1;
+}
+
+message SummaryConfig {
+    bool                  isEnable = 1;  // 是否开启摘要
+    bool                  isUnique = 2;  // 摘要是否全局唯一
+    repeated SummaryParam params   = 3;  // 组装摘要的参数
+}
+
+message SummaryParam {
+    enum Type {
+        Unknown   = 0;
+        constant  = 1;  // 常量
+        varriable = 2;  // 变量
+    }
+    Type   type  = 1;
+    string value = 2;
+}
+
+service FieldDefinitions {
+    // 创建字段表定义
+    // 其中字段表的 ID 显示定义，ID 具有唯一性，一般以 scope 为前缀
+    rpc CreateFieldsDefinition(CreateFieldsDefinitionRequest) returns (FieldsDefinition);
+    // 更新字段表定义
+    rpc UpdateFieldsDefinition(UpdateFieldsDefinitionRequest) returns (FieldsDefinitionWithDefault);
+    // 通过 ID 批量查询字段表定义
+    rpc FindFieldsDefinitionByIDs(FindFieldsDefinitionByIDsRequest) returns (FindFieldsDefinitionByIDResponse);
+    // 通过 ID 查询单个字段表定义
+    rpc FindFieldsDefinition(FindFieldsDefinitionRequest) returns (FieldsDefinition);
+    // 查询字段表定义并携带默认值
+    rpc FindFieldsDefinitionWithDefault(FindFieldsDefinitionByIDsRequest)
+        returns (FindFieldsDefinitionByIDWithDefaultResponse);
+    // 通过字段表定义
+    rpc DeleteFieldsDefinition(DeleteFieldsDefinitionRequest) returns (DeleteFieldsDefinitionResponse);
+    // 搜索字段表定义
+    rpc SearchFieldsDefinition(SearchFieldsDefinitionRequest) returns (SearchFieldsDefinitionResponse);
+    // 更新某个字段表中的一个字段配置
+    rpc UpdateField(UpdateFieldRequest) returns (FieldsDefinition);
+    // SaveConfigStatistics 单独保存字段表统计指标配置
+    rpc SaveConfigStatistics(SaveStatisticsRequest) returns (ConfigStatisticsResponse);
+    // GetConfigStatistics 根据字段表ID获取统计指标配置列表
+    rpc GetConfigStatistics(FindFieldsDefinitionRequest) returns (ConfigStatisticsResponse);
+    // BatchSortFieldsDefinition 批量字段表排序
+    rpc BatchSortFieldsDefinition(BatchSortRequest) returns (google.protobuf.Empty);
+}
+
+message ConfigStatisticsResponse {
+    repeated Statistic statistics = 1;
+}
+
+message SaveStatisticsRequest {
+    string             id         = 1;
+    repeated Statistic statistics = 2;
+}
+
+message CreateFieldsDefinitionRequest {
+    FieldsDefinition entity = 1;
+    // 为 true 时，将自动填充系统默认字段
+    bool fillSystematizedFields = 2;
+}
+
+message UpdateFieldsDefinitionRequest {
+    FieldsDefinitionWithDefault entity = 1;
+    bool                        isUsed = 2;
+}
+
+message FindFieldsDefinitionByIDsRequest {
+    repeated string id = 1;
+}
+
+message FindFieldsDefinitionByIDResponse {
+    repeated FieldsDefinition entities = 1;
+}
+
+message FindFieldsDefinitionByIDWithDefaultResponse {
+    repeated FieldsDefinitionWithDefault entities = 1;
+}
+
+message FindFieldsDefinitionRequest {
+    string id = 1;
+}
+
+message DeleteFieldsDefinitionRequest {
+    string id = 1;
+}
+
+message DeleteFieldsDefinitionResponse {}
+
+message SearchFieldsDefinitionRequest {
+    string          id                = 1;
+    string          name              = 2;
+    repeated string scopes            = 3;
+    FieldCategory   type              = 4;
+    repeated string sort              = 5;
+    int32           page              = 6;
+    int32           pageSize          = 7;
+    string          limitCycleRefByID = 8;
+    repeated string ids               = 9;
+}
+
+message SearchFieldsDefinitionResponse {
+    pagination.Pagination     pagination = 1;
+    repeated FieldsDefinition entities   = 2;
+}
+
+message UpdateFieldRequest {
+    string id    = 1;
+    Field  field = 2;
+}
+
+message BatchSortRequest {
+    repeated string ids      = 1;
+    int32           page     = 2;
+    int32           pageSize = 3;
+    int32           type     = 4;
+}
+
+// --------------------------- event ----------------------- //
+message FieldsDefinitionOperateEvent {
+    repeated FieldsDefinitionWithDefault data        = 1;  // 数据
+    string                               operateType = 2;  // 操作类型
+    int64                                operatedAt  = 3;  // 操作时间
+}
+
+enum ProductSPU {
+    Unknown             = 0;
+    SubscriptionProduct = 1;
+    ProductSingle       = 2;
+}

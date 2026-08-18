@@ -1,0 +1,387 @@
+syntax = "proto3";
+
+package api;
+
+option go_package = "github.com/pinguo-icc/operational-materials-v2-svc/api;api";
+
+import "api/api.proto";
+import "google/protobuf/empty.proto";
+import "github.com/pinguo-icc/kratos-library/v2@v2.4.11/api/pagination/pagination.proto";
+import "github.com/pinguo-icc/field-definitions@v1.70.0/pkg/value/value.proto";
+import "github.com/pinguo-icc/field-definitions@v1.70.0/pkg/fieldvalue2/value.proto";
+
+message Period {
+    int64 begin = 1;
+    int64 end   = 2;
+}
+
+message Node {
+    string id  = 1;
+    string pid = 2;
+}
+
+message UserSelection {
+    enum Type {
+        Default        = 0;
+        UserProperties = 1;
+        UserGroups     = 2;
+    }
+
+    message UserProperty {
+        string                     code          = 1;
+        string                     op            = 2;
+        repeated string            value         = 3;
+        map<string, ClientVersion> clientVersion = 4;  // platform, clientVersion
+        repeated string            platform      = 5;
+    }
+
+    UserSelection.Type type = 1;
+    // 仅当类型为 UserProperties 时有效
+    repeated UserSelection.UserProperty userProperties = 2;
+    // 仅当类型为 UserGroups 时有效
+    repeated string userGroupsId = 3;
+}
+
+// 一条投放内容数据
+message PlacingContent {
+    message Material {
+        string        id        = 1;
+        optional bool vip       = 2;
+        Period        period    = 3;
+        string        versionID = 4;
+    }
+    message MaterialList {
+        repeated Material list = 1;
+    }
+    message Category {
+        string            id        = 1;
+        string            pid       = 2;
+        optional bool     active    = 3;
+        Period            period    = 4;
+        repeated Material materials = 5;
+    }
+
+    message CategoryContent {
+        string            categoryTypeDefId = 1;
+        repeated Category categories        = 2;
+    }
+
+    string id    = 1;  // 投放内容的ID，由程序生成
+    uint32 ratio = 2;
+    oneof  data {
+        CategoryContent categoryValue = 3;
+        MaterialList    materialValue = 4;
+    }
+}
+
+message Plan {
+    string                  id            = 1;
+    string                  posId         = 2;
+    string                  scope         = 3;
+    string                  type          = 4;
+    string                  name          = 5;
+    bool                    active        = 6;
+    uint32                  priority      = 7;
+    Period                  period        = 8;
+    UserSelection           userSelection = 9;
+    string                  creator       = 10;
+    string                  editor        = 11;
+    int64                   createdAt     = 12;
+    int64                   updatedAt     = 13;
+    repeated PlacingContent contents      = 14;
+}
+
+message PlanList {
+    repeated Plan plans = 1;
+}
+
+message MaterialPosition {
+    string                     id                         = 1;
+    string                     scope                      = 2;
+    string                     code                       = 3;
+    string                     name                       = 4;
+    string                     materialTypeId             = 5;
+    repeated string            platform                   = 6;
+    map<string, ClientVersion> clientVersion              = 7;  // platform, clientVersion
+    string                     deviceModelLimited         = 8;
+    string                     deviceSystemVersionLimited = 9;
+    string                     summary                    = 10;
+    bool                       active                     = 11;
+    repeated string            gotoId                     = 12;
+    int64                      createdAt                  = 13;
+    int64                      updatedAt                  = 14;
+    string                     creator                    = 15;
+    string                     editor                     = 16;
+    bool                       containsCategory           = 17;
+}
+
+service MaterialPositions {
+    //////////////// 素材位  ///////////////////
+
+    // 新建、修改一个素材位，忽略请求参数中的 placingId
+    // 修改不影响该素材位上配置的投放数据
+    rpc SavePosition(MaterialPosition) returns (MaterialPosition);
+
+    // 删除素材位，其下的投放数据不删除
+    rpc DeletePosition(ID) returns (google.protobuf.Empty);
+
+    // 查询素材位信息
+    rpc GetPosition(ID) returns (MaterialPosition);
+
+    rpc SearchPositions(SearchPositionsRequest) returns (SearchPositionsResponse);
+
+    rpc UpdatePositionStatus(UpdatePositionStatusRequest) returns (google.protobuf.Empty);
+
+    //////////////// Plan  ///////////////////
+    rpc GetPlan(ID) returns (Plan);
+
+    rpc SavePlan(Plan) returns (Plan);
+
+    rpc SearchPlan(SearchPlanRequest) returns (SearchPlanResponse);
+
+    rpc UpdatePlanStatus(UpdatePlanStatusRequest) returns (google.protobuf.Empty);
+
+    rpc DeletePlan(ID) returns (google.protobuf.Empty);
+
+    // DeletePlanMaterial 删除计划中投放的素材
+    rpc DeletePlanMaterial(DeletePlanMaterialRequest) returns (google.protobuf.Empty);
+    // AddPlanMaterial 投放计划中添加素材
+    rpc AddPlanMaterial(AddPlanMaterialRequest) returns (google.protobuf.Empty);
+    // UpdatePlanMaterial 更新投放计划中的素材
+    rpc UpdatePlanMaterial(UpdatePlanMaterialRequest) returns (google.protobuf.Empty);
+
+    //////////////// Placing  ///////////////////
+
+    // 获取素材位上的素材分类投放数据（分类数据可为空）
+    rpc PlaceCategories(PlaceCategoriesRequest) returns (fielddefinitions.fieldvalue2.PlaceResponse);
+    // 获取素材位上的素材分类投放数据（分类数据可为空）用于替换PlaceCategories
+    rpc PlaceCategoriesV2(PlaceCategoriesRequest) returns (fielddefinitions.fieldvalue2.PlaceResponse);
+    // 获取素材位上的素材分类投放数据v4 以树形结构返回摘要信息
+    rpc PlaceCategoriesV4(PlaceCategoriesRequest) returns (fielddefinitions.fieldvalue2.PlaceResponse);
+    // 根据分类以及分类版本id获取分类详情
+    rpc PlaceCategoryDetail(CategoryDetailRequest) returns (PlaceDetailsResponse);
+    // 获取素材位下 素材分类 下的 素材投放数据
+    rpc PlaceMaterials(PlaceMaterialsRequest) returns (fielddefinitions.fieldvalue2.PlaceResponse);
+    // 获取素材位下 素材分类 下的 素材投放数据v2
+    rpc PlaceMaterialsV2(PlaceMaterialsRequest) returns (fielddefinitions.fieldvalue2.PlaceResponse);
+    // 获取指定素材详情
+    rpc MaterialDetail(MaterialDetailRequest) returns (MaterialDetailResponse);
+    // 根据素材id和素材版本获取素材详情
+    rpc PlaceMaterialsV3(PlaceMaterialsRequest) returns (PlaceMaterialsV3Response);
+    rpc PlaceMaterialsKey(PlaceMaterialsRequest) returns (PlaceMaterialsKeyResponse);
+    // MaterialDetailV4 素材详情v4下发
+    rpc MaterialDetailV4(MaterialDetailRequestV4) returns (PlaceDetailsResponse);
+    // PlaceMaterialsV4 获取素材位下 素材分类下的 素材投放数据v4 此接口只返回必要字段
+    rpc PlaceMaterialsV4(PlaceMaterialsRequest) returns (PlaceMaterialsV3Response);
+}
+
+message AddPlanMaterialRequest {
+    string posId             = 1;
+    string planId            = 2;
+    string groupId           = 3;
+    string categoryId        = 4;
+    string materialId        = 5;
+    string materialVersionId = 6;
+    int32  sortOrder         = 7;
+}
+
+message UpdatePlanMaterialRequest {
+    message Entity {
+        string posId      = 1;
+        string planId     = 2;
+        string groupId    = 3;
+        string categoryId = 4;
+        int32  sortOrder  = 5;
+    }
+    string materialId        = 1;
+    string materialVersionId = 2;
+    Entity from              = 3;
+    Entity to                = 4;
+}
+
+message DeletePlanMaterialRequest {
+    string posId      = 1;
+    string planId     = 2;
+    string groupId    = 3;
+    string categoryId = 4;
+    string materialId = 5;
+}
+
+message PlaceMaterialsKeyResponse {
+    string key = 1;
+}
+message PlaceMaterialsV3Response {
+    bytes data = 1;
+}
+
+message SearchPositionsRequest {
+    repeated string id           = 1;
+    repeated string materialType = 2;
+    repeated string platform     = 3;
+    optional bool   active       = 4;
+    // 是否含有素材分类
+    // 0-全部 1-不含  2-包含
+    int32           containsMaterialCategory = 5;
+    string          name                     = 6;
+    repeated string sort                     = 7;
+    int32           page                     = 8;
+    int32           pageSize                 = 9;
+    repeated string scope                    = 10;
+    repeated string gotoID                   = 11;
+    // 是否含有GoTo配置
+    // 0-全部 1-不含  2-包含
+    int32  containsGoTo = 12;
+    string code         = 13;
+}
+
+message SearchPositionsResponse {
+    pagination.Pagination     pagination = 1;
+    repeated MaterialPosition data       = 2;
+}
+
+message UpdatePositionStatusRequest {
+    string id     = 1;
+    bool   active = 2;
+}
+
+message SearchPlanRequest {
+    int32  page     = 1;
+    int32  pageSize = 2;
+    string scope    = 3;  // required
+    string posId    = 4;  // required
+    // 投放类型  basically  exactly
+    string             type   = 5;
+    optional bool      active = 6;
+    UserSelection.Type usType = 7;  // 仅在 usTypeSetted 为 true 使用
+    // usType 是否存在
+    bool            usTypeSetted = 8;
+    Period          period       = 9;
+    string          name         = 10;
+    repeated string sort         = 11;
+}
+
+message SearchPlanResponse {
+    pagination.Pagination pagination = 1;
+    repeated Plan         entities   = 2;
+}
+
+message UpdatePlanStatusRequest {
+    string id     = 1;
+    bool   active = 2;
+}
+
+message UserData {
+    string userId   = 1;
+    string deviceId = 2;
+    // other properties
+    // fornewuser  values: 0, 1
+    // language
+    // locale
+    // vipstatus
+    map<string, string> properties = 3;
+
+    int32  utcOffset = 4;
+    string language  = 5;
+    // 强制指定灰度流量分配占比
+    // 为 0 时计算灰度组
+    // 计算逻辑：
+    // 根据灰度流量比例，当该值 > 配置比例时，进入该灰度组
+    uint32 forceGrayGroup   = 6;
+    string forceUserGroupId = 7;
+}
+
+message PlaceCategoriesRequest {
+    string   scope         = 1;
+    string   posCode       = 2;
+    string   platform      = 3;
+    int64    clientVersion = 4;
+    UserData userData      = 5;
+    // 预取时间，单位为小时
+    int32 prefetch       = 6;
+    bool  returnCurrPlan = 7;
+}
+
+message PlaceMaterialsRequest {
+    string   scope         = 1;
+    string   posCode       = 2;
+    string   platform      = 3;
+    int64    clientVersion = 4;
+    UserData userData      = 5;
+    // 预取时间，单位为小时
+    int32 prefetch = 6;
+    // 分类ID，仅当该位置存在分类时有效
+    // 当投放的位置存在分类时，若未传递该参数，返回全部的分类，否则仅返回指定的分类
+    repeated string cates = 7;
+    string pageType = 8;  // 分页类型 all:不分页（默认）、size:固定大小分页、auto:自动根据复杂度分页
+    // 深度分页ID
+    // 初始值为空字符串，第二次请求是第一次返回数据中的scrollID，如果返回的scrollID为空，则表示没有下一页数据scrollID
+    string scrollID       = 9;
+    int64  pageSize       = 10;  // 每页最大素材数量
+    bool   returnCurrPlan = 11;  // 返回当前活跃的计划
+    // 按最小规则返回计划数量，如已经有一个计划是永久有效或是该值天之后才过期，则后续计划则不再返回
+    // 默认返回所有计划
+    int32 minimizePlanDays = 12;
+}
+
+message PlaceResponse {
+    message Plan {
+        string   id                                      = 1;
+        string   name                                    = 2;
+        Period   period                                  = 3;
+        repeated fielddefinitions.value.ElementSet items = 4;
+    }
+    repeated Plan list     = 1;
+    string        scrollID = 2;  // 深度分页id
+}
+
+message MaterialDetailRequest {
+    string          scope         = 1;
+    string          platform      = 2;
+    int64           clientVersion = 3;
+    bool            withRefes     = 4;  // 是否构建引用素材
+    repeated string ids           = 5;
+    string          language      = 6;
+    bool            filter        = 7;
+}
+
+message MaterialDetailRequestV4 {
+    string          scope         = 1;
+    string          platform      = 2;
+    int64           clientVersion = 3;
+    repeated string ids           = 4;
+    string          language      = 5;
+    bool            noFilter      = 6;  // 控制不过滤数据，默认过滤数据
+    string          channel       = 7;  // 渠道， 用于处理滤镜包等需要格式化价格的字段
+    int32           utcOffset     = 8;  // 时区偏移，单位为秒
+    int32           prefetch      = 9;  // 预取时间，单位为小时
+}
+
+message CategoryDetailRequest {
+    string          scope         = 1;
+    string          platform      = 2;
+    int64           clientVersion = 3;
+    repeated string ids           = 4;
+    string          language      = 5;
+    bool            noFilter      = 6;  // 控制不过滤数据，默认过滤数据
+}
+
+message PlaceDetailsResponse {
+    repeated fielddefinitions.fieldvalue2.MFieldValue items = 1;
+}
+
+message MaterialDetailResponse {
+    repeated fielddefinitions.fieldvalue2.MFieldValue materials = 1;
+}
+
+// --------------------------- event ----------------------- //
+message MaterialPositionOperateEvent {
+    repeated MaterialPosition data        = 1;  // 数据
+    string                    operateType = 2;  // 操作类型
+    int64                     operatedAt  = 3;  // 操作时间
+}
+
+message MaterialPlanOperateEvent {
+    repeated Plan data        = 1;  // 数据
+    string        operateType = 2;  // 操作类型
+    int64         operatedAt  = 3;  // 操作时间
+}

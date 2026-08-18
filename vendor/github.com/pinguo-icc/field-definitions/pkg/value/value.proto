@@ -1,0 +1,222 @@
+syntax = "proto3";
+
+package fielddefinitions.value;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/pinguo-icc/field-definitions/pkg/value;value";
+
+message Element {
+    string code  = 1;
+    Value  value = 2;
+}
+
+// 序列成 JSON Object
+message ElementSet {
+    repeated Element set = 1;
+}
+
+// JSON 序列为一个数组
+message ElementSetList {
+    repeated ElementSet list = 1;
+}
+
+message WholeValues {
+    ElementSet          base     = 1;
+    repeated ElementSet localied = 2;
+}
+
+message WithUrl {
+    string              pkgUrl = 1;
+    repeated ElementSet items  = 2;
+}
+
+message WithPackInfo {
+    message FileValue {
+        string url    = 1;
+        int64  size   = 2;
+        string ext    = 3;
+        int64  expire = 4;
+    }
+    FileValue           packInfo = 1;
+    repeated ElementSet items    = 2;
+}
+
+// 一个多态类型的值
+message Value {
+    oneof value {
+        string             stringValue        = 1;
+        int64              integerValue       = 2;
+        StringList         stringList         = 3;
+        bool               boolValue          = 4;
+        DatetimeRange      datetimeRange      = 5;
+        NumberList         numberList         = 6;
+        ClientLocaleValue  clientLocaleValue  = 7;
+        ClientVersionValue clientVersionValue = 8;
+        FileValue          fileValue          = 9;
+        ImageValue         imageValue         = 10;
+        VideoValue         videoValue         = 11;
+        GotoLink           gotoLink           = 12;
+        ElementSetList     elementSetList     = 13;
+        WithUrl            withUrl            = 14;
+        WithPackInfo       withPackInfo       = 15;
+        double             floatValue         = 16;
+        IntegerList        integerList        = 17;
+        BoolList           boolList           = 18;
+    }
+}
+
+message StringList {
+    repeated string list = 1;
+}
+
+message DatetimeRange {
+    int64 begin = 1;
+    int64 end   = 2;
+}
+
+message NumberList {
+    repeated double list = 1;
+}
+
+message IntegerList {
+    repeated int64 list = 1;
+}
+
+message BoolList {
+    repeated bool list = 1;
+}
+
+message ClientLocaleValue {
+    enum Type {
+        default  = 0;
+        country  = 1;
+        language = 2;
+    }
+    Type            type     = 1;
+    repeated string selected = 2;
+}
+
+message ClientVersionValue {
+    message Value {
+        string          min         = 1;
+        string          max         = 2;
+        repeated string unsupported = 3;
+    }
+
+    // key: platform
+    map<string, Value> value = 1;
+}
+
+message FileValue {
+    message Api {
+        string url    = 1;
+        int64  size   = 2;
+        int64  expire = 3;
+        string ext    = 4;
+    }
+
+    message Backend {
+        string uri       = 1;
+        string url       = 2;
+        string ext       = 3;
+        int64  size      = 4;
+        int64  expire    = 5;
+        bool   isPrivate = 6;
+    }
+
+    oneof value {
+        Api     api     = 1;
+        Backend backend = 2;
+    }
+}
+
+message ImageValue {
+    message Api {
+        string url    = 1;
+        int64  size   = 2;
+        int64  expire = 3;
+        int32  width  = 4;
+        int32  height = 5;
+        string ext    = 6;
+    }
+
+    message Backend {
+        string uri       = 1;
+        string url       = 2;
+        string ext       = 3;
+        int64  size      = 4;
+        int64  expire    = 5;
+        bool   isPrivate = 6;
+        int32  width     = 7;
+        int32  height    = 8;
+    }
+
+    oneof value {
+        Api     api     = 1;
+        Backend backend = 2;
+    }
+}
+
+message VideoValue {
+    message Api {
+        string url    = 1;
+        int64  size   = 2;
+        int64  expire = 3;
+        int32  width  = 4;
+        int32  height = 5;
+        string ext    = 6;
+    }
+
+    message Backend {
+        string uri       = 1;
+        string url       = 2;
+        string ext       = 3;
+        int64  size      = 4;
+        int64  expire    = 5;
+        bool   isPrivate = 6;
+        int32  width     = 7;
+        int32  height    = 8;
+    }
+
+    oneof value {
+        Api     api     = 1;
+        Backend backend = 2;
+    }
+}
+
+message GotoLink {
+    message Parameter {
+        string label = 1;
+        string value = 2;
+        string type  = 3;
+    }
+
+    // 兼容旧的数据存储格式
+    message Url {
+        string client = 1;
+        string url    = 2;
+    }
+
+    message Api {
+        string ios     = 1;
+        string android = 2;
+    }
+
+    message HTML5 {
+        string ID   = 1;
+        string Name = 2;
+    }
+
+    message Backend {
+        string                 type  = 1;
+        google.protobuf.Struct value = 2;
+        repeated Url           urls  = 3;
+        HTML5                  html5 = 4;
+    }
+
+    oneof value {
+        Api     api     = 1;
+        Backend backend = 2;
+    }
+}

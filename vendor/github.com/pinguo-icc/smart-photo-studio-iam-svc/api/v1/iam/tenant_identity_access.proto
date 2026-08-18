@@ -1,0 +1,289 @@
+syntax = "proto3";
+
+package iam.v1;
+
+option go_package = "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam;v1";
+
+import "google/protobuf/timestamp.proto";
+
+service TenantIdentityAccessService {
+  // ResolveTenantContext 校验访问令牌与租户选择，并生成可信访问上下文。
+  rpc ResolveTenantContext(ResolveTenantContextRequest) returns (ResolveTenantContextResponse);
+  // Authorize 根据当前角色、委托关系与策略状态计算访问授权结果。
+  rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse);
+  // RequestApproval 为高风险命令创建具备幂等语义的审批请求。
+  rpc RequestApproval(RequestApprovalRequest) returns (RequestApprovalResponse);
+  // DecideApproval 对待审批请求执行通过或拒绝决策。
+  rpc DecideApproval(DecideApprovalRequest) returns (DecideApprovalResponse);
+}
+
+service ApprovalManagementService {
+  // GetApproval 查询指定审批请求的详细信息。
+  rpc GetApproval(GetApprovalRequest) returns (GetApprovalResponse);
+  // ListApprovals 按条件和分页参数查询审批请求列表。
+  rpc ListApprovals(ListApprovalsRequest) returns (ListApprovalsResponse);
+  // GetCommandIntent 查询指定命令意图及其当前状态。
+  rpc GetCommandIntent(GetCommandIntentRequest) returns (GetCommandIntentResponse);
+  // GetApprovalGrant 查询指定审批授权凭证的详细信息。
+  rpc GetApprovalGrant(GetApprovalGrantRequest) returns (GetApprovalGrantResponse);
+  // ReserveApprovalGrant 为待执行命令预留一次审批授权凭证。
+  rpc ReserveApprovalGrant(ReserveApprovalGrantRequest) returns (ReserveApprovalGrantResponse);
+  // CompleteApprovalReservation 确认预留对应的命令执行成功并消耗授权次数。
+  rpc CompleteApprovalReservation(CompleteApprovalReservationRequest) returns (CompleteApprovalReservationResponse);
+  // ReleaseApprovalReservation 释放未完成执行的审批授权预留。
+  rpc ReleaseApprovalReservation(ReleaseApprovalReservationRequest) returns (ReleaseApprovalReservationResponse);
+  // RevokeApprovalGrant 按版本号撤销指定审批授权凭证。
+  rpc RevokeApprovalGrant(RevokeApprovalGrantRequest) returns (RevokeApprovalGrantResponse);
+}
+
+message PrincipalSnapshot {
+  string principalId = 1;
+  string type = 2;
+  int32 credentialVersion = 3;
+  google.protobuf.Timestamp authenticatedAt = 4;
+}
+
+message ActorChain {
+  string initiatorPrincipalId = 1;
+  string effectivePrincipalId = 2;
+  repeated string delegationIds = 3;
+}
+
+message OrganizationScope {
+  string scopeType = 1;
+  repeated string scopeIds = 2;
+}
+
+message TenantSelection {
+  string tenantId = 1;
+  string source = 2;
+  string proofRef = 3;
+}
+
+message TenantContext {
+  string tenantId = 1;
+  string requestId = 2;
+  string traceId = 3;
+  google.protobuf.Timestamp issuedAt = 4;
+  google.protobuf.Timestamp expiresAt = 5;
+}
+
+message TrustedAccessContext {
+  TenantContext tenantContext = 1;
+  PrincipalSnapshot principal = 2;
+  ActorChain actorChain = 3;
+  OrganizationScope organizationScope = 4;
+  // proof 由 IAM 签发，绑定以上全部可信字段，Authorize 必须重新验证。
+  string proof = 5;
+}
+
+message ResolveTenantContextRequest {
+  ActorChain actorChain = 1;
+  TenantSelection selection = 2;
+  string requestId = 3;
+  string traceId = 4;
+  string accessToken = 5;
+}
+
+message ResolveTenantContextResponse {
+  TrustedAccessContext context = 1;
+}
+
+message AuthorizationRequest {
+  string resource = 1;
+  string action = 2;
+  OrganizationScope requestedScope = 3;
+  string approvalGrantId = 4;
+}
+
+message AuthorizationDecision {
+  string result = 1;
+  OrganizationScope effectiveScope = 2;
+  repeated string fieldRules = 3;
+  repeated string policyVersions = 4;
+  string approvalRequestId = 5;
+  google.protobuf.Timestamp expiresAt = 6;
+}
+
+message AuthorizeRequest {
+  TrustedAccessContext context = 1;
+  AuthorizationRequest request = 2;
+}
+
+message AuthorizeResponse {
+  AuthorizationDecision decision = 1;
+}
+
+message CommandIntent {
+  string commandId = 1;
+  string initiatorPrincipalId = 2;
+  string actorChainHash = 3;
+  string resource = 4;
+  string action = 5;
+  string targetRef = 6;
+  string payloadReference = 7;
+  string requestDigest = 8;
+  OrganizationScope requestedScope = 9;
+  string tenantId = 10;
+  string status = 11;
+  google.protobuf.Timestamp createdAt = 12;
+  google.protobuf.Timestamp updatedAt = 13;
+}
+
+message ApprovalRequest {
+  string approvalId = 1;
+  string tenantId = 2;
+  string commandId = 3;
+  string requestDigest = 4;
+  string approvalPolicyVersion = 5;
+  string status = 6;
+  int32 revision = 7;
+  google.protobuf.Timestamp expiresAt = 8;
+  google.protobuf.Timestamp createdAt = 9;
+  google.protobuf.Timestamp updatedAt = 10;
+  string initiatorPrincipalId = 11;
+  string approverPrincipalId = 12;
+  string resource = 13;
+  OrganizationScope requestedScope = 14;
+  string reasonCode = 15;
+}
+
+message ApprovalGrant {
+  string approvalGrantId = 1;
+  string approvalId = 2;
+  string tenantId = 3;
+  string commandId = 4;
+  string requestDigest = 5;
+  OrganizationScope effectiveScope = 6;
+  int32 maxUses = 7;
+  int32 usedCount = 8;
+  string reservationId = 9;
+  google.protobuf.Timestamp reservationLeaseUntil = 10;
+  int32 revision = 11;
+  google.protobuf.Timestamp expiresAt = 12;
+  string status = 13;
+}
+
+message RequestApprovalRequest {
+  TrustedAccessContext context = 1;
+  CommandIntent intent = 2;
+  string approvalPolicyVersion = 3;
+  google.protobuf.Timestamp expiresAt = 4;
+}
+
+message RequestApprovalResponse {
+  ApprovalRequest approval = 1;
+}
+
+message DecideApprovalRequest {
+  TrustedAccessContext context = 1;
+  string approvalId = 2;
+  string approverId = 3;
+  string decision = 4;
+  string reasonCode = 5;
+  int32 expectedRevision = 6;
+  string accessToken = 7;
+  TenantSelection selection = 8;
+  ActorChain actorChain = 9;
+  string requestId = 10;
+  string traceId = 11;
+}
+
+message DecideApprovalResponse {
+  ApprovalRequest approval = 1;
+  ApprovalGrant grant = 2;
+}
+
+message GetApprovalRequest {
+  TrustedAccessContext context = 1;
+  string approvalId = 2;
+}
+
+message GetApprovalResponse {
+  ApprovalRequest approval = 1;
+}
+
+message ListApprovalsRequest {
+  TrustedAccessContext context = 1;
+  string tenantId = 2;
+  string status = 3;
+  string initiatorPrincipalId = 4;
+  string approverPrincipalId = 5;
+  string resource = 6;
+  google.protobuf.Timestamp createdFrom = 7;
+  google.protobuf.Timestamp createdTo = 8;
+  int32 page = 9;
+  int32 pageSize = 10;
+}
+
+message ListApprovalsResponse {
+  repeated ApprovalRequest approvals = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 pageSize = 4;
+}
+
+message GetCommandIntentRequest {
+  TrustedAccessContext context = 1;
+  string commandId = 2;
+}
+
+message GetCommandIntentResponse {
+  CommandIntent intent = 1;
+}
+
+message GetApprovalGrantRequest {
+  TrustedAccessContext context = 1;
+  string approvalGrantId = 2;
+}
+
+message GetApprovalGrantResponse {
+  ApprovalGrant grant = 1;
+}
+
+message ReserveApprovalGrantRequest {
+  TrustedAccessContext context = 1;
+  string approvalGrantId = 2;
+  string commandId = 3;
+  string requestDigest = 4;
+  string reservationId = 5;
+  int32 expectedRevision = 6;
+  int32 leaseSeconds = 7;
+}
+
+message ReserveApprovalGrantResponse {
+  ApprovalGrant grant = 1;
+}
+
+message CompleteApprovalReservationRequest {
+  TrustedAccessContext context = 1;
+  string approvalGrantId = 2;
+  string reservationId = 3;
+  int32 expectedRevision = 4;
+}
+
+message CompleteApprovalReservationResponse {
+  ApprovalGrant grant = 1;
+}
+
+message ReleaseApprovalReservationRequest {
+  TrustedAccessContext context = 1;
+  string approvalGrantId = 2;
+  string reservationId = 3;
+  int32 expectedRevision = 4;
+}
+
+message ReleaseApprovalReservationResponse {
+  ApprovalGrant grant = 1;
+}
+
+message RevokeApprovalGrantRequest {
+  TrustedAccessContext context = 1;
+  string approvalGrantId = 2;
+  int32 expectedRevision = 3;
+  string reasonCode = 4;
+}
+
+message RevokeApprovalGrantResponse {
+  ApprovalGrant grant = 1;
+}

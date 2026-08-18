@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package pagination;
+
+option go_package = "github.com/pinguo-icc/kratos-library/v2/api/pagination;pagination";
+
+// 响应给客户端的分页信息数据
+// 响应字段名统一定为 "pagination"
+message Pagination {
+    int32 page      = 1;
+    int32 pageSize  = 2;
+    int32 count     = 3;
+    int32 totalPage = 4;
+}

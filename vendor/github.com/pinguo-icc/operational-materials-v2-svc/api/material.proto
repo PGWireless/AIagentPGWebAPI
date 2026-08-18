@@ -1,0 +1,403 @@
+syntax = "proto3";
+
+import "google/protobuf/wrappers.proto";
+import "api/api.proto";
+import "github.com/pinguo-icc/field-definitions@v1.70.0/pkg/fieldvalue2/value.proto";
+import "github.com/pinguo-icc/kratos-library/v2@v2.4.11/api/pagination/pagination.proto";
+
+package api;
+
+option go_package = "github.com/pinguo-icc/operational-materials-v2-svc/api;api";
+
+message FieldInfo {
+    string label = 1;
+}
+
+message CustomAttribute {
+    string                                  fieldId           = 1;
+    string                                  code              = 2;
+    string                                  fieldType         = 3;
+    fielddefinitions.fieldvalue2.FieldValue value             = 4;
+    FieldInfo                               fieldInfo         = 5;
+    map<string, Material>                   referenceEntities = 6;
+}
+
+message Category {
+    string                   id        = 1;
+    int32                    sortOrder = 2;
+    string                   parent    = 3;  // will move to systemAttributes
+    string                   type      = 4;
+    string                   scope     = 5;
+    repeated CategoryVersion versions  = 6;
+    bool                     isDeleted = 7;
+}
+
+message CategoryVersion {
+    string                                               versionID   = 1;
+    string                                               versionName = 2;
+    string                                               name        = 3;  // will move to systemAttributes
+    int64                                                createdAt   = 4;
+    int64                                                updatedAt   = 5;
+    string                                               creator     = 6;
+    string                                               mender      = 7;  // 最后修改
+    map<string, fielddefinitions.fieldvalue2.FieldValue> custom      = 8;
+    repeated fielddefinitions.fieldvalue2.Localize localize          = 9;
+}
+
+message CategoryCreateReply {
+    repeated Category entities   = 1;
+    Pagination        pagination = 2;
+}
+
+message CategoryBatchUpdateRequest {
+    repeated Category categories = 1;
+}
+
+message CommonReply {
+    string message = 1;
+}
+
+message CategorySearchRequest {
+    string          type              = 2;
+    string          scope             = 3;
+    string          parentId          = 4;
+    string          name              = 5;
+    repeated string ids               = 6;
+    bool            withoutFieldLabel = 11;
+}
+
+message SetSortRequest {
+    map<string, int64> items = 1;
+}
+
+message GetCategoriesRequest {
+    repeated string ids         = 1;
+    bool            showDeleted = 2;
+}
+
+message CopyCategoryByPIDRequest {
+    string id     = 1;
+    string editor = 2;
+}
+
+service CategoryService {
+    rpc Search(CategorySearchRequest) returns (CategoryCreateReply);
+    rpc GenerateTree(CategorySearchRequest) returns (CategoryCreateReply);
+    rpc SetSortOrders(SetSortRequest) returns (CommonReply);
+    rpc Get(ID) returns (Category);
+    rpc CountByTypeId(TypeID) returns (CountResponse);
+    rpc MultiGet(IDs) returns (CategoryCreateReply);
+    rpc Create(Category) returns (Category);
+    rpc Hide(ID) returns (Category);
+    rpc Delete(ID) returns (Category);
+    rpc Update(Category) returns (Category);
+    rpc BatchUpdate(CategoryBatchUpdateRequest) returns (CategoryCreateReply);
+    // GetCategories 获取分类数据，支持查询已删除的分类
+    rpc GetCategories(GetCategoriesRequest) returns (CategoryCreateReply);
+    rpc CopyCategoryByPID(CopyCategoryByPIDRequest) returns (CategoryCreateReply);
+    rpc GetGotoParamLink(GotoParamRequest) returns (GotoParamResponse);
+    rpc GetGotoParamLinks(GotoParamsRequest) returns (GotoParamsResponse);
+}
+
+///////////////////////////////
+message IDs {
+    repeated string ids = 1;
+}
+
+message PeriodValidity {
+    int64 startDate = 1;
+    int64 endDate   = 2;
+}
+
+message Material {
+    string                   id        = 1;
+    string                   type      = 2;
+    repeated MaterialVersion versions  = 3;
+    string                   scope     = 4;
+    int64                    createdAt = 5;
+    int64                    updatedAt = 6;
+    string                   creator   = 7;
+    string                   mender    = 8;
+    bool                     deleted   = 9;
+}
+
+message MaterialVersion {
+    string                                               versionID     = 1;
+    string                                               versionName   = 2;
+    string                                               name          = 3;
+    string                                               status        = 4;
+    int32                                                vip           = 5;
+    repeated string                                      tag           = 6;
+    repeated string                                      platform      = 7;
+    fielddefinitions.fieldvalue2.Period                  validDuration = 8;
+    fielddefinitions.fieldvalue2.Version                 clientVersion = 9;
+    map<string, fielddefinitions.fieldvalue2.FieldValue> custom        = 10;
+    repeated fielddefinitions.fieldvalue2.Localize localize            = 11;
+    int64                                          createdAt           = 12;
+    int64                                          updatedAt           = 13;
+    string                                         creator             = 14 [deprecated = true];
+    string                                         mender              = 15 [deprecated = true];
+    string                                         summary             = 16;
+    string                                         sourceID            = 17;
+}
+
+message DatePeriod {
+    int64 startDate = 1;
+    int64 endDate   = 2;
+}
+
+message UpdateMaterialRequest {
+    repeated string updateVersionIDs = 1;
+    Material        material         = 2;
+    string          mender           = 3;
+}
+
+message MaterialSearchResponse {
+    repeated Material     entities   = 1;
+    pagination.Pagination pagination = 2;
+}
+
+message Pagination {
+    int32 page      = 1;
+    int32 pageSize  = 2;
+    int32 count     = 3;
+    int32 totalPage = 4;
+}
+
+message ExactMatchField {
+    string key   = 1;
+    string value = 2;
+    string type  = 3;
+}
+
+message MaterialSearchRequest {
+    int32                                page                  = 1;
+    int32                                pageSize              = 2;
+    string                               name                  = 3;
+    string                               type                  = 4;
+    string                               scope                 = 5;
+    repeated string                      status                = 6;
+    string                               platform              = 7;
+    repeated string                      ids                   = 8;
+    repeated ExactMatchField             exactMatchFields      = 9;
+    string                               isVIP                 = 10;
+    bool                                 withoutFieldLabel     = 11;
+    bool                                 withReferenceEntities = 12;
+    google.protobuf.BoolValue            useTag                = 13;
+    repeated string                      tagID                 = 14;
+    fielddefinitions.fieldvalue2.Version clientVersion         = 15;
+    string                               posID                 = 16;
+    string                               planVersion           = 17;
+    string                               summary               = 18;
+    string                               excludedID            = 19;
+}
+
+message TagIDRequest {
+    string scope     = 1;
+    string typeID    = 2;
+    string versionID = 3;
+}
+
+message TagIDResponse {
+    repeated string tagID = 1;
+}
+
+// TODO 拼写错误
+message MutilMaterialResponse {
+    repeated Material entities = 2;
+}
+
+message GetMaterialWithDeletedRequest {
+    repeated string ids        = 1;
+    bool            includeDel = 2;
+}
+
+message MultiMaterialResponse {
+    repeated Material entities = 2;
+}
+
+message RecoverPurchaseRequest {
+    repeated string storeProductIds = 1;
+    bool            withMaterial    = 2;
+}
+
+message InAppStoreLinkItem {
+    string   goodsId    = 1;
+    int32    goodsType  = 2;
+    int32    price      = 3;
+    string   entityId   = 4;
+    string   entityType = 5;
+    Material material   = 6;
+}
+message RecoverPurchasedResponse {
+    repeated InAppStoreLinkItem entities = 1;
+}
+
+service MaterialService {
+    rpc Search(MaterialSearchRequest) returns (MaterialSearchResponse);
+    rpc Create(Material) returns (Material);
+    rpc Update(UpdateMaterialRequest) returns (Material);
+    rpc DeleteVersion(DeleteVersionRequest) returns (Material);
+    rpc Delete(ID) returns (Material);
+    rpc Offline(StatusChangeRequest) returns (Material);
+    rpc BatchOffline(BatchStatusChangeRequest) returns (CommonReply);
+    rpc Online(StatusChangeRequest) returns (Material);
+    rpc BatchOnline(BatchStatusChangeRequest) returns (CommonReply);
+    rpc Detail(ID) returns (Material);
+    rpc CountByTypeId(TypeID) returns (CountResponse);
+    rpc MultiGet(IDs) returns (MutilMaterialResponse);
+    rpc GetByIDsWithDeleted(GetMaterialWithDeletedRequest) returns (MultiMaterialResponse);
+    rpc GetChildren(GetChildrenRequest) returns (MultiMaterialResponse);
+    rpc SearchChildren(GetChildMaterialRequest) returns (MaterialSearchResponse);
+    rpc GetMaterialTagIDs(TagIDRequest) returns (TagIDResponse);
+    rpc GenVersionByCopy(GenVersionByCopyRequest) returns (Material);
+    rpc VersionAsDefault(VersionAsDefaultRequest) returns (Material);
+    rpc Copy(ID) returns (Material);
+    rpc CheckFieldsEditCondition(ID) returns (FieldsEditConditionResponse);
+    rpc GetGotoParamLink(GotoParamRequest) returns (GotoParamResponse);
+    rpc GetGotoParamLinks(GotoParamsRequest) returns (GotoParamsResponse);
+    // 根据素材id 获取投放信息
+    rpc ObtainPlaceInfoByMaterial(ObtainPlaceInfoByMaterialRequest) returns (ObtainPlaceInfoByMaterialResponse);
+    rpc GetByRelatedId(GetByRelatedIdRequest) returns (MutilMaterialResponse);
+}
+
+message ObtainPlaceInfoByMaterialRequest {
+    string materialId        = 1;
+    string materialVersionId = 2;
+}
+
+message ObtainPlaceInfoByMaterialResponse {
+    message Item {
+        repeated Path paths     = 1;
+        int32         sortOrder = 3;
+    }
+    message Path {
+        string id   = 1;
+        string name = 2;
+        string type = 3;
+    }
+
+    repeated Item items = 1;
+}
+
+message VersionAsDefaultRequest {
+    string id        = 1;
+    string versionID = 2;
+    string mender    = 3;
+}
+
+message DeleteVersionRequest {
+    string id        = 1;
+    string versionID = 2;
+}
+
+message CountResponse {
+    int64 count = 1;
+}
+
+message StatusChangeRequest {
+    string id        = 1;
+    string versionID = 2;
+    string mender    = 3;
+}
+
+message BatchStatusChangeRequest {
+    repeated string ids        = 1;
+    string          mender     = 2;
+    repeated string versionIDs = 3;
+}
+
+message GetChildrenRequest {
+    string id        = 1;
+    string versionID = 2;
+}
+
+message GetChildMaterialRequest {
+    string id        = 1;
+    string name      = 2;
+    string isVip     = 3;
+    int32  page      = 4;
+    int32  pageSize  = 5;
+    string versionID = 6;
+}
+
+message GenVersionByCopyRequest {
+    string id              = 1;
+    string versionName     = 2;
+    string targetVersionID = 3;
+    string mender          = 4;
+}
+
+message FieldsEditConditionResponse {
+    message FieldsEditCondition {
+        string                                               versionID = 1;  // 版本id
+        fielddefinitions.fieldvalue2.FieldValue              base      = 2;  // 禁止编辑的字段code
+        map<string, fielddefinitions.fieldvalue2.FieldValue> localize  = 3;  //
+    }
+    repeated FieldsEditCondition data = 1;
+}
+
+message CheckParkRequest {}
+
+message CheckParkResponse {
+    int64 PackNum = 1;
+}
+
+service PackRecordService {
+    rpc CheckPark(CheckParkRequest) returns (CheckParkResponse) {}
+}
+
+// --------------------------- event ----------------------- //
+enum OperateType {
+    _UndefinedOperateType = 0;  // 未定义
+    Create                = 1;  // 新增
+    Update                = 2;  // 修改
+    Delete                = 3;  // 删除
+    Pack                  = 4;  // 打包
+}
+
+message MaterialOperateEvent {
+    repeated Material data        = 1;  // 数据
+    string            operateType = 2;  // 操作类型
+    int64             operatedAt  = 3;  // 操作时间
+}
+// MaterialPackOperateEvent 素材打包操作事件
+message MaterialPackOperateEvent {
+    message Material {
+        string id     = 1;  // 素材ID
+        string name   = 2;  // 素材名称
+        string typeID = 3;  // 素材类型
+    }
+    repeated Material data        = 1;  // 数据
+    string            operateType = 2;  // 操作类型
+    int64             operatedAt  = 3;  // 操作时间
+}
+message CategoryOperateEvent {
+    repeated Category data        = 1;  // 数据
+    string            operateType = 2;  // 操作类型
+    int64             operatedAt  = 3;  // 操作时间
+}
+message GotoParamRequest {
+    string id      = 1;
+    string defType = 2;
+}
+message GetByRelatedIdRequest {
+    string relatedId = 1;
+}
+message GotoParamResponse {
+    string iOS     = 1;
+    string android = 2;
+}
+
+message GotoParamsRequest {
+    map<string, IDs> ids = 1;
+}
+message GotoParamsResponse {
+    message GotoParam {
+        string iOS     = 1;
+        string android = 2;
+        string defType = 3;
+        string id      = 4;
+    }
+    repeated GotoParam gotos = 1;
+}

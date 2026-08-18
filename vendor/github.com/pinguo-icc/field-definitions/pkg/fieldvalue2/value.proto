@@ -1,0 +1,284 @@
+syntax = "proto3";
+
+package fielddefinitions.fieldvalue2;
+
+option go_package = "github.com/pinguo-icc/field-definitions/pkg/fieldvalue2;fieldvalue2";
+// Period 有效期
+message Period {
+    int64 begin = 1;  // @gotags: bson:"begin"
+    int64 end   = 2;  // @gotags: bson:"end"
+}
+// File 文件
+message File {
+    string uri       = 1;  // @gotags: bson:"uri"
+    string url       = 2;  // @gotags: bson:"-"
+    string ext       = 3;  // @gotags: bson:"ext"
+    int64  size      = 4;  // @gotags: bson:"size"
+    int64  expire    = 5;  // @gotags: bson:"expire"
+    bool   isPrivate = 6;  // @gotags: bson:"isPrivate"
+    string path      = 7;  // @gotags: bson:"path"
+}
+// Image 图片
+message Image {
+    string uri       = 1;  // @gotags: bson:"uri"
+    string url       = 2;  // @gotags: bson:"-"
+    string ext       = 3;  // @gotags: bson:"ext"
+    int64  size      = 4;  // @gotags: bson:"size"
+    int64  expire    = 5;  // @gotags: bson:"expire"
+    bool   isPrivate = 6;  // @gotags: bson:"isPrivate"
+    int32  width     = 7;  // @gotags: bson:"width"
+    int32  height    = 8;  // @gotags: bson:"height"
+    string path      = 9;  // @gotags: bson:"path"
+}
+// Video 视频
+message Video {
+    string uri        = 1;   // @gotags: bson:"uri"
+    string url        = 2;   // @gotags: bson:"-"
+    string ext        = 3;   // @gotags: bson:"ext"
+    int64  size       = 4;   // @gotags: bson:"size"
+    int64  expire     = 5;   // @gotags: bson:"expire"
+    bool   isPrivate  = 6;   // @gotags: bson:"isPrivate"
+    int32  width      = 7;   // @gotags: bson:"width"
+    int32  height     = 8;   // @gotags: bson:"height"
+    string path       = 9;   // @gotags: bson:"path"
+    Image  screenshot = 10;  // @gotags: bson:"screenshot"
+}
+// ReferenceType 引用数据类型
+enum ReferenceType {
+    Material = 0;
+    Product  = 1;
+}
+// Reference 引用数据
+message Reference {
+    repeated string   value    = 1;  // @gotags: bson:"value"
+    bool              isPack   = 2;  // @gotags: bson:"isPack"
+    string            pkgUrl   = 3;  // @gotags: bson:"pkgUrl"
+    map<string, File> packInfo = 4;  // @gotags: bson:"packInfo"
+    ReferenceType     type     = 5;  // @gotags: bson:"type"
+}
+
+message ClientVersion {
+    string          min         = 1;  // @gotags: bson:"min"
+    string          max         = 2;  // @gotags: bson:"max"
+    repeated string unsupported = 3;  // @gotags: bson:"unsupported"
+}
+// Version 版本
+message Version {
+    map<string, ClientVersion> v = 1;  // @gotags: bson:"v"
+}
+// PackInfo 打包类型
+message PackInfo {
+    File                 packInfo = 1;  // @gotags: bson:"packInfo"
+    repeated MFieldValue items    = 2;  // @gotags: bson:"items"
+}
+// GotoLink goto类型
+message GotoLink {
+    message Parameter {
+        string label = 1;  // @gotags: bson:"label"
+        string value = 2;  // @gotags: bson:"value"
+        string type  = 3;  // @gotags: bson:"type"
+    }
+
+    message Url {
+        string client = 1;  // @gotags: bson:"client"
+        string url    = 2;  // @gotags: bson:"url"
+    }
+    message HTML5 {
+        string id   = 1;  // @gotags: bson:"id"
+        string name = 2;  // @gotags: bson:"name"
+    }
+
+    string             type   = 1;  // @gotags: bson:"type"
+    repeated Url       urls   = 2;  // @gotags: bson:"urls"
+    repeated Parameter params = 3;  // @gotags: bson:"params"
+    HTML5              html5  = 4;  // @gotags: bson:"html5"
+}
+// MFieldValue 多个字段+字段值
+message MFieldValue {
+    map<string, FieldValue> v = 1;  // @gotags: bson:"v"
+}
+
+message FieldValuesArray {
+    repeated MFieldValue v = 1;
+}
+
+// ClientLocale 用户本地化
+message ClientLocale {
+    // default language country
+    string typ = 1;  // @gotags: bson:"typ"
+    // the localize type selected values
+    repeated string selected = 2;  // @gotags: bson:"selected"
+}
+
+// SortRule 内容分类排序规则系统字段值
+message SortRule {
+    enum Mode {
+        _x   = 0;
+        DESC = 1;
+        ASC  = 2;
+    }
+    string statisticID = 1;
+    Mode   mode        = 2;
+    string type        = 3;
+}
+
+// ContentSource 内容来源系统字段值
+message ContentSource {
+    message Property {
+        string          code  = 1;
+        string          op    = 2;
+        repeated string value = 3;
+        string          type  = 4;  // 属性类型
+    }
+    string            type       = 1;  // 全部 或 自定义规则
+    repeated Property properties = 2;
+}
+
+// ContentSourceWithRule 内容来源且包含数据获取排序规则
+message ContentSourceWithRule {
+    int64             ratio             = 1;
+    repeated SortRule dataObtainRule    = 2;
+    repeated SortRule sortRules         = 3;
+    ContentSource     contentsource     = 4;
+    string            contentSourceName = 5;
+}
+
+message ContentSourceWithRuleArray {
+    repeated ContentSourceWithRule v = 1;
+}
+
+// GradientContentSource 阶梯曝光内容来源，保留层级结构，方便后续扩展
+message GradientContentSource {
+    ContentSource contentsource = 1;
+}
+
+// ContentSort 内容排序
+message ContentSort {
+    enum SortType {
+        AllSort    = 0;
+        GroupSort  = 1;
+        RandomSort = 2;
+        FixedSort  = 3;
+    }
+    SortType          sortType       = 1;
+    repeated SortRule sortRule       = 2;
+    int64             groupLimit     = 3;
+    SortType          innerGroupSort = 4;
+}
+
+message RecommendSystem {
+    bool   isEnable = 1;
+    string modelId  = 2;
+}
+
+message NumberIntArray {
+    repeated int64 v = 1;
+}
+
+message NumberFloatArray {
+    repeated double v = 1;
+}
+
+message TextArray {
+    repeated string v = 1;
+}
+
+message BoolArray {
+    repeated bool v = 1;
+}
+
+// FieldValue 字段值类型
+// 一个字段仅允许给一个类型设置值
+// 不能改动字段编号
+message FieldValue {
+    oneof kind {
+        bool bool                                        = 1;   // @gotags: bson:"bool,omitempty"
+        BoolArray                  boolArray             = 2;   // @gotags: bson:"boolArray,omitempty"
+        string                     text                  = 3;   // @gotags: bson:"text,omitempty"
+        TextArray                  textArray             = 4;   // @gotags: bson:"textArray,omitempty"
+        int64                      numberInt             = 5;   // @gotags: bson:"numberInt,omitempty"
+        NumberIntArray             numberIntArray        = 6;   // @gotags: bson:"numberIntArray,omitempty"
+        double                     numberFloat           = 7;   // @gotags: bson:"numberFloat,omitempty"
+        NumberFloatArray           numberFloatArray      = 8;   // @gotags: bson:"numberFloatArray,omitempty"
+        File                       file                  = 9;   // @gotags: bson:"file,omitempty"
+        Image                      image                 = 10;  // @gotags: bson:"image,omitempty"
+        Video                      video                 = 11;  // @gotags: bson:"video,omitempty"
+        Reference                  reference             = 12;  // @gotags: bson:"reference,omitempty"
+        Version                    version               = 13;  // @gotags: bson:"version,omitempty"
+        PackInfo                   packInfo              = 14;  // @gotags: bson:"packInfo,omitempty"
+        GotoLink                   gotoLink              = 15;  // @gotags: bson:"gotoLink,omitempty"
+        Period                     period                = 16;  // @gotags: bson:"period,omitempty"
+        ClientLocale               clientLocale          = 17;  // @gotags: bson:"clientLocale,omitempty"
+        FieldValuesArray           fieldValues           = 18;  // @gotags: bson:"fieldValues,omitempty"
+        ContentSort                contentSort           = 20;  // @gotags: bson:"sortRules,omitempty"
+        ContentSourceWithRuleArray contentSource         = 21;  // @gotags: bson:"contentSource,omitempty"
+        MFieldValue                mFieldValue           = 22;  // @gotags: bson:"mFieldValue,omitempty"
+        PriceArray                 price                 = 23;  // @gotags: bson:"price,omitempty"
+        RecommendSystem            recommendSystem       = 24;  // @gotags: bson:"recommendSystem,omitempty"
+        GradientContentSource      gradientContentSource = 25;  // @gotags: bson:"GradientContentSource,omitempty"
+    }
+}
+// Localize 本地化模型
+message Localize {
+    ClientLocale            clientLocale = 1;  // @gotags: bson:"clientLocale"
+    int32                   priority     = 2;  // @gotags: bson:"priority"
+    map<string, FieldValue> custom       = 3;  // @gotags: bson:"custom"
+}
+// PlaceResponse 投放下发模型
+message PlaceResponse {
+    message Plan {
+        string               id     = 1;  // @gotags: bson:"id"
+        string               name   = 2;  // @gotags: bson:"name"
+        Period               period = 3;  // @gotags: bson:"period"
+        repeated MFieldValue items  = 4;  // @gotags: bson:"items"
+    }
+    repeated Plan list = 1;  // @gotags: bson:"list"
+    // 深度分页id
+    string scrollID = 2;  // @gotags: bson:"scrollID"
+}
+// Supplement 外部源数据字段模型
+message Supplement {
+    string dataSourceField = 1;  // @gotags: bson:"dataSourceField"
+    string code            = 2;  // @gotags: bson:"code"
+    string type            = 3;  // @gotags: bson:"type"
+}
+// Supplements 外部数据源列表
+message Supplements {
+    repeated Supplement supplements = 1;
+}
+message Price {
+    string                 channel           = 1;
+    string                 productID         = 2;  // @gotags: bson:"productID,omitempty"
+    repeated CurrencyPrice prices            = 3;  // @gotags: bson:"prices,omitempty"
+    GooglePriceExtras      googlePriceExtras = 4;  // @gotags: bson:"-"
+}
+
+message PriceArray {
+    repeated Price v = 1;
+}
+
+message GooglePriceExtras {
+    string basePlanId = 1;
+    string discountId = 2;
+    string type       = 3;
+}
+message CurrencyPrice {
+    int64                price       = 1;
+    repeated ActivePrice activePrice = 2;  // @gotags: bson:"activePrice,omitempty"
+    string               currency    = 3;
+    ClientLocale         local       = 4;
+}
+message ActivePrice {
+    int64  price  = 1;
+    Period period = 2;
+}
+
+message TestEntity {
+    string                  id     = 1;
+    string                  name   = 2;
+    map<string, FieldValue> custom = 3;
+}
+
+message TestList {
+    repeated TestEntity items = 1;
+}

@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+// import "google/api/annotations.proto";
+// import "google/protobuf/empty.proto";
+// import "google/protobuf/wrappers.proto";
+import "github.com/pinguo-icc/kratos-library/v2@v2.4.8/api/pagination/pagination.proto";
+
+package api;
+
+option go_package = "github.com/pinguo-icc/field-definitions/api;api";
+
+message GoTo {
+    string id            = 1;
+    string name          = 2;
+    string description   = 3;
+    string androidPrefix = 4;
+    string iOSPrefix     = 5;
+    int64  createdAt     = 6;
+    int64  updatedAt     = 7;
+}
+message GoToRequest {
+    string id            = 1;
+    string name          = 2;
+    string description   = 3;
+    string androidPrefix = 4;
+    string iOSPrefix     = 5;
+}
+message GoToGetRequest {
+    string id = 1;
+}
+message GoToDeleteRequest {
+    string id = 1;
+}
+message GoToSearchRequest {
+    string          name     = 1;
+    int32           pageSize = 2;
+    int32           page     = 3;
+    repeated string ids      = 4;
+}
+message GoToSearchResponse {
+    pagination.Pagination pagination = 1;
+    repeated GoTo         entities   = 2;
+}
+message GoToParameterMultiGetRequest {
+    repeated string id = 1;
+}
+message GoToMultiGetRequest {
+    repeated string id = 1;
+}
+message GoToMultiGetResponse {
+    repeated GoTo entities = 2;
+}
+service GoToService {
+    rpc Create(GoToRequest) returns (GoTo);
+    rpc Update(GoToRequest) returns (GoTo);
+    rpc Delete(GoToDeleteRequest) returns (GoTo);
+    rpc Get(GoToGetRequest) returns (GoTo);
+    rpc MultiGet(GoToMultiGetRequest) returns (GoToMultiGetResponse);
+    rpc Search(GoToSearchRequest) returns (GoToSearchResponse);
+}
+
+message GotoOperateEvent {
+    repeated GoTo data        = 1;  // 数据
+    string        operateType = 2;  // 操作类型
+    int64         operatedAt  = 3;  // 操作时间
+}

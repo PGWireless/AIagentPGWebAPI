@@ -1,0 +1,642 @@
+syntax = "proto3";
+
+package api;
+import "google/protobuf/empty.proto";
+import "github.com/pinguo-icc/kratos-library/v2@v2.5.0/api/pagination/pagination.proto";
+
+option go_package = "github.com/pinguo-icc/usercenter-svc/api;api";
+
+service UserCenter {
+    rpc AppleUserLogin(AppleUserLoginRequest) returns (UserWithToken);
+    rpc GoogleUserLogin(GoogleUserLoginRequest) returns (UserWithToken);
+    rpc HuaweiUserLogin(HuaweiUserLoginRequest) returns (UserWithToken);
+    // GetWechatMiniProgSessionKey 获取微信小程序登录的sessionKey
+    rpc GetWechatMiniProgSessionKey(WechatMiniProgSessionKeyRequest) returns (WechatMiniProgSessionKey);
+    // 通过小程序code直接登录，不会填写微信用户信息
+    rpc WechatMiniProgLoginWithCode(WechatMiniProgLoginWithCodeRequest) returns (UserWithToken);
+    // WechatMiniProgLogin 微信小程序明文登录
+    rpc WechatMiniProgLogin(WechatMiniProgLoginRequest) returns (UserWithToken);
+    // WechatMiniProgEncryptLogin 微信小程序加密登录
+    rpc WechatMiniProgEncryptLogin(WechatMiniProgEncryptLoginRequest) returns (UserWithToken);
+    rpc UserRegion(UserRegionRequest) returns (UserRegionResponse);
+    rpc UserRegionWithoutCreate(UserRegionRequest) returns (UserRegionResponse);
+    rpc ForceModifyUserRegion(ForceModifyUserRegionRequest) returns (ForceModifyUserRegionResponse);
+    rpc UserInfo(UserInfoRequest) returns (UserInfoResponse);
+    rpc UpdateUserInfo(UpdateUserInfoRequest) returns (UserWithToken);
+    rpc SendVerifyCode(SendVerifyCodeRequest) returns (google.protobuf.Empty);
+    rpc MobileVerifyLogin(MobileVerifyLoginRequest) returns (UserWithToken);
+    // SendEmailVerifyCode 发送邮箱验证码
+    rpc SendEmailVerifyCode(SendEmailVerifyCodeRequest) returns (SendEmailVerifyCodeResponse);
+    // VerifyEmailCode 验证邮箱验证码
+    rpc VerifyEmailCode(VerifyEmailCodeRequest) returns (google.protobuf.Empty);
+    // EmailVerifyLogin 邮箱验证码登录
+    rpc EmailVerifyLogin(EmailVerifyLoginRequest) returns (UserWithToken);
+    // MobilePasswordLogin 手机号密码登录
+    rpc MobilePasswordLogin(MobilePasswordLoginRequest) returns (UserWithToken);
+    // EmailPasswordLogin 邮箱密码登录
+    rpc EmailPasswordLogin(EmailPasswordLoginRequest) returns (UserWithToken);
+    // 根据邮箱验证码修改密码
+    rpc ChangePasswordByEmailCode(ChangePasswordByEmailCodeRequest) returns (UserWithToken);
+    // GetUserByMobile 通过手机号获取用户，如果不存在，返回错误
+    rpc GetUserByMobile(GetUserByMobileRequest) returns (UserWithToken);
+    rpc GetUserByEmail(GetUserByEmailRequest) returns (UserWithToken);
+    // CreateUserByMobile 创建用户 如果已经存在直接返回，不存在执行注册逻辑
+    rpc CreateUserByMobile(CreateUserByMobileRequest) returns (UserWithToken);
+    rpc GetUserByIds(IDs) returns (Users);
+    rpc GetUserById(GetUserByIdRequest) returns (UserWithToken);
+    // GetWechatAccount 根据用户id获取微信账号信息
+    rpc GetWechatAccount(WechatAccountRequest) returns (WechatAccountResponse);
+    // WechatMiniProgBindMobile 微信小程序绑定手机号
+    rpc WechatMiniProgBindMobile(WechatMiniProgBindMobileRequest) returns (WechatMiniProgBindMobileResponse);
+    // GetUserMobile 获取用户手机号
+    rpc GetUserMobile(GetUserMobileRequest) returns (GetUserMobileResponse);
+    // SendBackendVerifyCode 后台方式获取验证码，不会给手机号发送验证码，直接返回验证码
+    rpc SendBackendVerifyCode(SendBackendVerifyCodeRequest) returns (SendBackendVerifyCodeResponse);
+    // Logout 退出登录
+    rpc Logout(LogoutRequest) returns (google.protobuf.Empty);
+    // RefreshToken 刷新token
+    rpc RefreshToken(RefreshTokenRequest) returns (RefreshTokenResponse);
+    // GetWechatMiniProgSession 根据微信小程序code 获取微信用户的openid 和union id
+    rpc GetWechatMiniProgSession(GetWechatMiniProgSessionRequest) returns (GetWechatMiniProgSessionResponse);
+    // VerifyDestroy 验证注销用户验证码
+    rpc VerifyDestroy(VerifyDestroyRequest) returns (google.protobuf.Empty);
+    // DestroyUser 注销用户
+    rpc DestroyUser(DestroyUserRequest) returns (google.protobuf.Empty);
+    // LoginDestroy 登录注销
+    rpc LoginDestroy(LoginDestroyRequest) returns (google.protobuf.Empty);
+    // BindApple 绑定苹果账号
+    rpc BindApple(BindAppleRequest) returns (UserWithToken);
+    // BindMobile 绑定手机号
+    rpc BindMobile(BindMobileRequest) returns (UserWithToken);
+    // VerifyBindMobile 验证绑定手机号验证码
+    rpc VerifyBindMobile(VerifyBindMobileRequest) returns (google.protobuf.Empty);
+
+    // 获取用户列表
+    rpc SearchUsers(SearchUsersRequest) returns (SearchUsersResponse);
+    // 获取用户最近n条登录记录
+    rpc GetUserLatestLoginRecords(GetUserLatestLoginRecordsRequest) returns (GetUserLatestLoginRecordsResponse);
+    // CheckToken 验证token是否有效
+    rpc CheckToken(CheckTokenRequest) returns (CheckTokenResponse);
+    // DeleteUserToken 删除用户token
+    rpc DeleteUserToken(DeleteUserTokenRequest) returns (google.protobuf.Empty);
+    // DeleteUserLoginRecords 删除用户登录记录
+    rpc DeleteUserLoginRecords(DeleteUserLoginRecordsRequest) returns (google.protobuf.Empty);
+    // GetUserByThirdWechatMobile 根据第三方微信手机号查询用户
+    rpc GetUserByThirdWechatMobile(GetUserByThirdWechatMobileRequest) returns (GetUserByThirdWechatMobileResponse);
+
+    // 获取最近登录的设备
+    rpc GetUserLatestDevices(GetUserLatestDevicesRequest) returns (GetUserLatestDevicesResponse);
+    // 获取国家区号列表
+    rpc GetCountryCodes(GetCountryCodesRequest) returns (GetCountryCodesResponse);
+    // ValidateToken 验证 Token 有效性并执行动态剔除策略
+    // 此接口专为高频调用场景设计（如业务方 HTTP filter），请优先走缓存
+    rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+}
+
+message ChangePasswordByEmailCodeRequest {
+    string appName    = 1;
+    string email      = 2;
+    string reqToken   = 3;
+    string verifyCode = 4;
+    string password   = 5;
+}
+
+message LoginDestroyRequest {
+    string userId  = 1;
+    string appName = 2;
+    string token   = 3;
+}
+message EmailVerifyLoginRequest {
+    string appName    = 1;
+    string email      = 2;
+    string reqToken   = 3;
+    string verifyCode = 4;
+    string password   = 5;
+    string ip         = 6;
+    string group      = 7;  // 验证组标签，用于多端隔离（如 "app", "h5"），空字符串表示默认组
+}
+
+message VerifyEmailCodeRequest {
+    string appName    = 1;
+    string reqToken   = 2;
+    string verifyCode = 3;
+}
+
+message SendEmailVerifyCodeResponse {
+    string nextToken = 1;
+}
+message SendEmailVerifyCodeRequest {
+    string appName   = 1;
+    string email     = 2;
+    string scene     = 3;  // 场景  register - 注册 destroy - 注销 bind - 绑定 forget - 找回密码
+    string userID    = 4;  // 用户id
+    string userToken = 5;  // 用户token（绑定和注销场景必须传递登录信息）
+}
+
+message VerifyBindMobileRequest {
+    string userId     = 1;
+    string mobile     = 2;
+    int32  cc         = 3;
+    int32  verifyCode = 4;
+    string appName    = 6;
+}
+
+message EmailPasswordLoginRequest {
+    string appName  = 1;
+    string email    = 2;
+    string password = 3;
+    string ip       = 4;
+    string group    = 5;  // 验证组标签，用于多端隔离（如 "app", "h5"），空字符串表示默认组
+}
+message MobilePasswordLoginRequest {
+    string appName  = 1;
+    string mobile   = 2;
+    int32  cc       = 3;
+    string password = 4;
+    string ip       = 5;
+    string group    = 6;  // 验证组标签，用于多端隔离（如 "app", "h5"），空字符串表示默认组
+}
+
+message GetUserByIdRequest {
+    string appName = 1;
+    string userId  = 2;
+}
+
+message GetCountryCodesRequest {
+    string locale   = 1;
+    string country  = 2;  // 国家码
+    string province = 3;  // 省份码
+    string act      = 4;  // 操作, country国家列表 province省份列表 city城市列表
+}
+
+message GetCountryCodesResponse {
+    message CCItem {
+        string code = 1;
+        string name = 2;
+        int32  cc   = 3;
+    }
+    message CCGroup {
+        string          group = 1;
+        repeated CCItem list  = 2;
+    }
+    repeated CCGroup items = 1;
+}
+
+message BindAppleRequest {
+    string userId         = 1;
+    string appName        = 2;
+    string appleClientID  = 3;
+    string identifyToken  = 4;
+    string userIdentifier = 5;
+}
+message BindMobileRequest {
+    string userId     = 1;
+    string mobile     = 2;
+    string scene      = 3;
+    int32  verifyCode = 4;
+    string token      = 5;
+    int32  cc         = 6;
+    string appName    = 7;
+}
+
+message UpdateUserInfoRequest {
+    string userId        = 1;
+    string appName       = 4;
+    string nickname      = 5;   // 昵称
+    string avatar        = 6;   // 头像url
+    string backgroundPic = 7;   // 背景图url
+    int32  gender        = 8;   // 性别 1-男，2-女
+    string description   = 9;   // 描述
+    uint32 birthday      = 10;  // 生日时间戳（秒级）
+    string country       = 11;  // 国家
+    string province      = 12;  // 区域
+    string city          = 13;  // 城市
+    string ip            = 14;  // ip地址
+    string deviceID      = 15;  // 设备id
+}
+
+message GetUserLatestDevicesRequest {
+    string appName = 1;
+    string userId  = 2;
+    int32  count   = 3;
+}
+
+message UserDevice {
+    string appVersion = 1;
+    string channel    = 2;
+    string deviceId   = 3;
+    string platform   = 4;
+    string cid        = 5;
+    string timeZone   = 6;
+    int64  timestamp  = 7;
+}
+message GetUserLatestDevicesResponse {
+    repeated UserDevice items = 1;
+}
+
+message VerifyDestroyRequest {
+    string userId     = 1;
+    string mobile     = 2;
+    string scene      = 3;
+    int32  verifyCode = 4;
+    string token      = 5;
+    int32  cc         = 6;
+    string appName    = 7;
+}
+message DestroyUserRequest {
+    string userId     = 1;
+    string mobile     = 2;
+    string scene      = 3;
+    int32  verifyCode = 4;
+    string token      = 5;
+    int32  cc         = 6;
+    string appName    = 7;
+}
+
+message AppleUserLoginRequest {
+    string           appleClientId     = 1;
+    string           authorizationCode = 2;
+    string           identifyToken     = 3;
+    string           userIdentifier    = 4;
+    string           createDirectly    = 5;
+    string           email             = 6;
+    LoginExtraParams extraParam        = 7;
+}
+
+message GetUserByThirdWechatMobileResponse {
+    repeated SimpleUser items = 1;
+}
+
+message GetUserByThirdWechatMobileRequest {
+    string mobile  = 1;
+    string appName = 2;
+}
+
+message DeleteUserLoginRecordsRequest {
+    string          userId          = 1;
+    repeated string loginRecordsIds = 2;
+}
+
+message DeleteUserTokenRequest {
+    string          userId = 1;
+    repeated string tokens = 2;
+}
+
+message CheckTokenRequest {
+    string token          = 1;
+    string userId         = 2;
+    string scope          = 3;
+    bool   noVerifyPeriod = 4;  // 不验证过期时间
+}
+
+message CheckTokenResponse {
+    bool valid = 1;
+}
+
+message GetUserLatestLoginRecordsRequest {
+    string scope  = 1;
+    string userId = 2;
+    int32  count  = 3;
+}
+message LoginRecord {
+    string id          = 1;
+    string appName     = 2;
+    string deviceId    = 3;
+    string device      = 5;
+    string userId      = 6;
+    string ip          = 7;
+    string appVersion  = 8;
+    string locale      = 9;
+    string location    = 10;
+    string loginMethod = 11;
+    string platform    = 12;
+    int64  createdAt   = 13;
+    string token       = 14;
+}
+message GetUserLatestLoginRecordsResponse {
+    repeated LoginRecord items = 1;
+}
+
+message SearchUsersRequest {
+    string          scope    = 1;
+    int32           page     = 2;
+    int32           pageSize = 3;
+    repeated string sort     = 4;
+    string          userId   = 5;
+    string          mobile   = 6;
+    string          email    = 7;
+}
+
+message SimpleUser {
+    string scope         = 1;
+    string userId        = 2;
+    string nickName      = 3;
+    string email         = 4;
+    string mobile        = 5;
+    int64  regDateTime   = 6;  // 注册时间
+    int64  lastLoginTime = 7;  // 最近登录时间
+    string id            = 8;
+}
+message SearchUsersResponse {
+    repeated SimpleUser   items      = 1;
+    pagination.Pagination pagination = 2;
+}
+
+message GetWechatMiniProgSessionRequest {
+    string wechatAppId = 1;
+    string code        = 2;
+}
+
+message GetWechatMiniProgSessionResponse {
+    string openId  = 1;
+    string unionId = 2;
+}
+
+message LogoutRequest {
+    string cid    = 1;
+    string userId = 2;
+    string appId  = 3;
+}
+
+message RefreshTokenRequest {
+    string userId = 1;
+    string token  = 2;
+}
+
+message RefreshTokenResponse {
+    string token       = 1;
+    uint32 tokenExpire = 2;
+    int64  tokenEnd    = 3;
+}
+
+message SendBackendVerifyCodeRequest {
+    string mobile = 1;  // 手机号
+    int32  cc     = 2;
+    string appId  = 7;
+}
+
+message SendBackendVerifyCodeResponse {
+    string verifyCode = 1;
+}
+
+message WechatMiniProgBindMobileRequest {
+    string wechatAppId = 1;
+    string code        = 2;
+    string userId      = 3;
+}
+
+message GetUserMobileRequest {
+    string userId = 1;
+}
+
+message GetUserMobileResponse {
+    string mobile = 1;
+}
+
+message WechatMiniProgBindMobileResponse {
+    string userId = 1;
+    string mobile = 2;
+}
+
+message WechatMiniProgLoginWithCodeRequest {
+    string           wechatAppId  = 1;
+    string           code         = 2;
+    LoginExtraParams extraParam   = 3;
+    bool             withoutToken = 4;
+}
+message WechatAccountRequest {
+    string userId      = 1;
+    string wechatAppId = 2;
+    string scope       = 3;
+}
+
+message WechatAccountResponse {
+    string userId      = 1;
+    string openId      = 2;
+    string unionId     = 3;
+    string appId       = 4;
+    string wechatAppId = 5;
+}
+
+message WechatMiniProgLoginRequest {
+    string                  wechatAppId  = 1;
+    WechatMiniProgLoginInfo userInfo     = 2;
+    LoginExtraParams        extraParam   = 3;
+    bool                    withoutToken = 4;
+}
+
+message WechatMiniProgLoginInfo {
+    string  openId    = 1;
+    string  unionId   = 2;
+    string  nickName  = 3;
+    int32   gender    = 4;
+    string  city      = 5;
+    string  province  = 6;
+    string  country   = 7;
+    string  avatarUrl = 8;
+    message Watermark {
+        string appid     = 1;
+        int64  timestamp = 2;
+    }
+    Watermark watermark = 9;
+}
+
+message WechatMiniProgSessionKeyRequest {
+    string wechatAppId = 1;
+    string code        = 2;
+}
+
+message WechatMiniProgSessionKey {
+    string sessionKey = 1;
+}
+
+message WechatMiniProgEncryptLoginRequest {
+    string           wechatAppId = 1;
+    string           encryptData = 2;
+    string           iv          = 3;
+    string           sessionKey  = 4;
+    LoginExtraParams extraParam  = 5;
+}
+
+message IDs {
+    repeated string ids = 1;
+}
+
+message Users {
+    repeated UserInfoResponse users = 1;
+}
+
+message CreateUserByMobileRequest {
+    string           mobile     = 1;
+    int32            cc         = 2;
+    LoginExtraParams extraParam = 4;
+    bool             withToken  = 5;
+}
+
+message GetUserByEmailRequest {
+    string email     = 1;
+    bool   withToken = 2;
+}
+message GetUserByMobileRequest {
+    string mobile    = 1;
+    int32  cc        = 2;
+    bool   withToken = 3;
+}
+
+message MobileVerifyLoginRequest {
+    string           mobile     = 1;
+    int32            cc         = 2;
+    string           verifyCode = 3;
+    string           userId     = 4;
+    LoginExtraParams extraParam = 5;
+}
+
+message SendVerifyCodeRequest {
+    string mobile    = 1;  // 手机号
+    int32  cc        = 2;
+    string scene     = 3;  // 验证码类型： login, register, login_resend, reginster_resend, rebind, destroy
+    int32  isVoice   = 4;  // 是否语音：默认0
+    string password  = 5;  // 密码，部分场景需要
+    string oldMobile = 6;  // 老手机号, 部分场景需要
+    string appId     = 7;
+}
+
+message UserInfoRequest {
+    string userId = 1;
+    string scope  = 2;
+}
+
+message UserInfoResponse {
+    string userId        = 1;
+    string email         = 2;
+    int32  cc            = 3;
+    string mobile        = 4;
+    int32  forgetPass    = 5;
+    int32  setPass       = 6;
+    string avatar        = 7;
+    string backgroundPic = 8;
+    int64  lastLoginTime = 9;
+    int64  regDateTime   = 10;
+    string nickname      = 11;
+    string desc          = 12;
+    int32  gender        = 13;
+    string language      = 14;
+    string deviceId      = 15;
+    string appVersion    = 16;
+    string device        = 17;
+    string loginMethod   = 18;
+    bool   deleted       = 19;
+}
+
+message UserRegionRequest {
+    string userId      = 1;
+    string deviceId    = 2;
+    string countryCode = 3;
+    string local       = 4;
+}
+
+message UserRegionResponse {
+    string region       = 1;
+    string domain       = 2;
+    int32  intervalTime = 3;
+}
+
+message ForceModifyUserRegionRequest {
+    string loginId = 1;  // 用户id 或者 设备id
+    string region  = 2;
+}
+message ForceModifyUserRegionResponse {
+    string region    = 1;  // 更新后的region
+    string domain    = 2;  // 更新后的域名
+    string oldRegion = 3;  // 更新前的region
+    string oldDomain = 4;  // 更新前的域名
+}
+
+message GoogleUserLoginRequest {
+    string           idToken    = 1;
+    LoginExtraParams extraParam = 2;
+}
+
+message HuaweiUserLoginRequest {
+    string           idToken    = 1;
+    LoginExtraParams extraParam = 2;
+}
+
+message LoginExtraParams {
+    string cid           = 1;
+    string ip            = 2;
+    string timeZone      = 3;
+    string systemVersion = 4;
+    string group         = 5;  // 验证组标签，用于多端隔离（如 "app", "h5", "pc"）
+                               // 生成 token 时绑定，验证时按组计算设备数和互踢策略
+                               // 空字符串表示默认组，兼容未传此参数的旧客户端
+}
+
+// UserWithToken google用户登陆返回值
+// TODO: 根据老代码逻辑可能需要调整，待定。
+message UserWithToken {
+    string                 userId        = 1;
+    string                 email         = 2;
+    int32                  cc            = 3;
+    string                 mobile        = 4;
+    int32                  forgetPass    = 5;
+    int32                  setPass       = 6;
+    string                 avatar        = 7;
+    string                 backgroundPic = 8;
+    int64                  lastLoginTime = 9;
+    int64                  regDateTime   = 10;
+    string                 nickname      = 11;
+    string                 desc          = 12;
+    int32                  gender        = 13;
+    string                 language      = 14;
+    map<string, ThirdInfo> third         = 15;
+    string                 token         = 16;
+    int32                  tokenExpire   = 17;
+    int64                  tokenEnd      = 18;
+    bool                   firstLogin    = 19;
+}
+
+message ThirdInfo {
+    string id          = 1;
+    string nickname    = 2;
+    string avatar      = 3;
+    int64  addTime     = 4;
+    string accessToken = 5;
+}
+
+enum KickStrategy {
+    NONE     = 0;  // 不踢人：超限时仅返回超限状态，由业务方自行决策
+    FIFO     = 1;  // 先进先出：超限时踢掉最早登录的 N 个 token，当前 token 有效
+    LIFO     = 2;  // 后进先出：超限时废弃当前 token，已有设备不受影响
+    RANDOM   = 3;  // 随机：超限时随机踢掉一个其他 token，当前 token 有效
+    OTHERS   = 4;  // 独占模式：踢掉所有其他 token，只保留当前
+}
+
+message ValidateTokenRequest {
+    string          token             = 1;  // 待验证的 token 字符串
+    string          userId            = 2;  // 用户 ID
+    repeated string groups            = 3;  // 校验范围，如 ["app","h5"]，支持多组联合计算；空或空字符串 group 表示不做多端限制
+    int32           maxDevices        = 4;  // 允许的最大设备数：<=0 不限制，1 表示单点登录
+    KickStrategy    kickStrategy      = 5;  // 触发限制时的剔除策略
+    string          scope             = 6;  // 应用标识（appId），用于隔离不同 app 的 token；为空时从公共参数取
+    string          currentDeviceId   = 7;  // 当前请求的设备唯一标识；传入时校验 token 内嵌设备 ID 是否匹配；为空时从公共参数取；公共参数也无则跳过校验
+}
+
+message ValidateTokenResponse {
+    bool                    isValid = 1;  // token 是否有效
+    int32                   code    = 2;  // 业务错误码
+    string                  message = 3;  // 错误描述
+    map<string, string>     details = 4;  // 扩展详情（如剔除时间、登录地点等）
+}
+
+message UserOperateEvent {
+    enum OperateType {
+        _Unknow = 0;
+        Create  = 1;
+        Update  = 2;
+        Delete  = 3;
+    }
+    string      userID      = 1;  // 用户ID
+    OperateType operateType = 2;  // 操作类型
+    int64       operatedAt  = 3;  // 操作时间
+}

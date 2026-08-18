@@ -1,0 +1,135 @@
+syntax = "proto3";
+
+package iam.v1;
+
+option go_package = "github.com/pinguo-icc/smart-photo-studio-iam-svc/api/v1/iam;v1";
+
+import "google/protobuf/timestamp.proto";
+import "api/v1/iam/tenant_identity_access.proto";
+
+service AuthenticationService {
+  // Authenticate 校验用户或 Workload 凭证并创建认证会话。
+  rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
+  // RefreshSession 原子轮换刷新令牌并签发新的访问令牌。
+  rpc RefreshSession(RefreshSessionRequest) returns (RefreshSessionResponse);
+  // RevokeSession 撤销当前访问令牌对应的认证会话。
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  // RevokePrincipalSessions 由系统主体强制撤销目标主体的全部会话。
+  rpc RevokePrincipalSessions(RevokePrincipalSessionsRequest) returns (RevokePrincipalSessionsResponse);
+  // IntrospectSession 校验访问令牌和服务端安全状态并返回可信主体快照。
+  rpc IntrospectSession(IntrospectSessionRequest) returns (IntrospectSessionResponse);
+  // ListAccessibleTenants 返回当前主体通过有效成员关系可访问的有效租户。
+  rpc ListAccessibleTenants(ListAccessibleTenantsRequest) returns (ListAccessibleTenantsResponse);
+  // SelectTenant 校验租户成员关系并签发短期租户选择凭证。
+  rpc SelectTenant(SelectTenantRequest) returns (SelectTenantResponse);
+}
+
+message LocalPasswordCredential {
+  string subject = 1;
+  bytes password = 2;
+}
+
+message WeComCodeCredential {
+  string code = 1;
+}
+
+message OIDCCodeCredential {
+  string code = 1;
+}
+
+message WorkloadCredential {
+  string subject = 1;
+  bytes secret = 2;
+}
+
+// UserCenterTokenCredential 使用 usercenter-svc 已签发的用户令牌建立 IAM 会话。
+message UserCenterTokenCredential {
+  string subject = 1;
+  string token = 2;
+}
+
+message AuthenticateRequest {
+  oneof credential {
+    LocalPasswordCredential localPassword = 1;
+    WeComCodeCredential weComCode = 2;
+    OIDCCodeCredential oidcCode = 3;
+    WorkloadCredential workloadCredential = 4;
+    UserCenterTokenCredential userCenterToken = 6;
+  }
+  string clientFingerprint = 5;
+}
+
+message AuthenticateResponse {
+  string accessToken = 1;
+  google.protobuf.Timestamp accessTokenExpiresAt = 2;
+  string refreshToken = 3;
+  google.protobuf.Timestamp refreshTokenExpiresAt = 4;
+  string sessionId = 5;
+  PrincipalSnapshot principal = 6;
+}
+
+message RefreshSessionRequest {
+  string refreshToken = 1;
+  string clientFingerprint = 2;
+}
+
+message RefreshSessionResponse {
+  string accessToken = 1;
+  google.protobuf.Timestamp accessTokenExpiresAt = 2;
+  string refreshToken = 3;
+  google.protobuf.Timestamp refreshTokenExpiresAt = 4;
+  string sessionId = 5;
+  PrincipalSnapshot principal = 6;
+}
+
+message RevokeSessionRequest {
+  string accessToken = 1;
+  string reason = 2;
+}
+
+message RevokeSessionResponse {}
+
+message RevokePrincipalSessionsRequest {
+  string accessToken = 1;
+  string principalId = 2;
+  string reason = 3;
+}
+
+message RevokePrincipalSessionsResponse {
+  int64 revokedCount = 1;
+}
+
+message IntrospectSessionRequest {
+  string accessToken = 1;
+}
+
+message IntrospectSessionResponse {
+  string sessionId = 1;
+  PrincipalSnapshot principal = 2;
+  string authMethod = 3;
+  google.protobuf.Timestamp sessionExpiresAt = 4;
+}
+
+message TenantSummary {
+  string tenantId = 1;
+  string name = 2;
+}
+
+message ListAccessibleTenantsRequest {
+  string accessToken = 1;
+}
+
+message ListAccessibleTenantsResponse {
+  repeated TenantSummary tenants = 1;
+}
+
+message SelectTenantRequest {
+  string accessToken = 1;
+  string tenantId = 2;
+  string source = 3;
+}
+
+message SelectTenantResponse {
+  TenantSelection selection = 1;
+  google.protobuf.Timestamp expiresAt = 2;
+}
