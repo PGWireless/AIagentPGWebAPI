@@ -78,6 +78,9 @@ func (l *Login) VerifySession(ctx Context, req *VerifySessionRequest) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	if strings.TrimSpace(user.GetEmail()) == "" {
+		user.Email = strings.TrimSpace(oaUser.Email)
+	}
 	if strings.TrimSpace(user.GetUserId()) == "" {
 		return nil, kerr.ServiceUnavailable(
 			"USERCENTER_USER_UNAVAILABLE",
