@@ -6,6 +6,7 @@ import (
 	khttp "github.com/go-kratos/kratos/v2/transport/http"
 
 	v1app "github.com/pinguo-icc/kratos-template-bff/internal/application/v1"
+	v2app "github.com/pinguo-icc/kratos-template-bff/internal/application/v2"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 )
 
@@ -24,6 +25,8 @@ type RouterDefines struct {
 	MaterialPositions  *v1app.MaterialPositions
 	ExportAgentService *v1app.ExportAgentService
 	SSE                *v1app.SSEService
+	V2Auth             *v2app.Auth
+	V2Login            *v2app.Login
 }
 
 func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
@@ -39,4 +42,7 @@ func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
 			rd.ExportAgentService.Routes(v1)
 		}
 	}
+	v2 := r.Group("/v2", server.GRPCCommonParams)
+	rd.V2Auth.Routes(v2.Group("/auth"))
+	rd.V2Login.Routes(v2.Group("/login"))
 }

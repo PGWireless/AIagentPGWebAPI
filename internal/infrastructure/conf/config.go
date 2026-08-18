@@ -19,9 +19,20 @@ type Bootstrap struct {
 	App     *App
 	Http    *HTTP
 	Params  *Params
+	OALogin *OALogin
 	Trace   *trace.Config
 	HTTPLog *klog.HTTPServerLogConfig
 	MaxMind *iplocator.MaxMindConfig
+}
+
+// OALogin configures the temporary OA email-to-mobile lookup used by v2 login.
+type OALogin struct {
+	EmailMobileMappings []EmailMobileMapping
+}
+
+type EmailMobileMapping struct {
+	Email  string
+	Mobile string
 }
 
 type Params struct {

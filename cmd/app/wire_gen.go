@@ -13,6 +13,7 @@ import (
 	"github.com/pinguo-icc/kratos-library/v2/trace"
 	"github.com/pinguo-icc/kratos-template-bff/internal/application"
 	"github.com/pinguo-icc/kratos-template-bff/internal/application/v1"
+	"github.com/pinguo-icc/kratos-template-bff/internal/application/v2"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/conf"
 	"github.com/pinguo-icc/kratos-template-bff/internal/infrastructure/server"
 )
@@ -53,6 +54,16 @@ func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(),
 		MaterialPositions: materialPositions,
 	}
 	sseService := v1.NewSSEService()
+	oaLogin := bootstrap.OALogin
+	emailMobileResolver := v2.NewEmailMobileResolver(oaLogin)
+	v2Auth := &v2.Auth{
+		MobileResolver: emailMobileResolver,
+	}
+	v2Login := &v2.Login{
+		Handler:             handler,
+		LoginContextBuilder: account,
+		MobileResolver:      emailMobileResolver,
+	}
 	routerDefines := &application.RouterDefines{
 		E:                  example,
 		Account:            account,
@@ -60,6 +71,8 @@ func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(),
 		MaterialPositions:  materialPositions,
 		ExportAgentService: exportAgentService,
 		SSE:                sseService,
+		V2Auth:             v2Auth,
+		V2Login:            v2Login,
 	}
 	httpServerLogConfig := bootstrap.HTTPLog
 	httpServer, cleanup2 := server.NewHttpServer(app, http, logger, tracerProvider, routerDefines, httpServerLogConfig)

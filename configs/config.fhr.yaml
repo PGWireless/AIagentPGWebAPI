@@ -1,0 +1,26 @@
+app:
+  env: &appEnv fhr
+http:
+  address: 0.0.0.0:8180
+  timeout: 30s
+params:
+  userCenterSvcAddr: usercenter-svc.grpc-office.pinguo.cn:32412
+  iamSvcAddr: smart-photo-studio-iam-svc.grpc-office.pinguo.cn:32412
+  opsMaterialSvcAddr: operational-materials-v2.grpc-office.pinguo.cn:32412
+  smartPhotoStudioSvcAddr: dns:///smart-photo-studio-svc.grpc-office.pinguo.cn:32412
+  iamServiceID: smart-photo-studio-bff
+oaLogin:
+  emailMobileMappings:
+    - email: xuying@camera360.com
+      mobile: "18008008005"
+    - email: fenghaoran@camera360.com
+      mobile: "18048530227"
+trace:
+  jaeger:
+    endpoint: http://192.168.1.233:31358/api/traces
+  env: *appEnv
+httplog:
+  notOpenHeaderKeys:
+    - "authorization"
+maxmind:
+  dbFilePath: "/Users/cc/Work/gitlab/aiagentPG/aiagentpgwebapi/.cache/GeoLite2-City.mmdb"
