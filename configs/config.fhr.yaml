@@ -23,4 +23,5 @@ httplog:
   notOpenHeaderKeys:
     - "authorization"
 maxmind:
-  dbFilePath: "/Users/cc/Work/gitlab/aiagentPG/aiagentpgwebapi/.cache/GeoLite2-City.mmdb"
+  # dbFilePath: "/Users/cc/Work/gitlab/aiagentPG/aiagentpgwebapi/.cache/GeoLite2-City.mmdb"
+  dbFilePath: "/geoip/GeoIP2-City.mmdb"
