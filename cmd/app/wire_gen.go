@@ -64,6 +64,7 @@ func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(),
 		LoginContextBuilder: account,
 		MobileResolver:      emailMobileResolver,
 	}
+	v2OATool := &v2.OATool{}
 	routerDefines := &application.RouterDefines{
 		E:                  example,
 		Account:            account,
@@ -73,6 +74,7 @@ func initApp(bootstrap *conf.Bootstrap, logger log.Logger) (*kratos.App, func(),
 		SSE:                sseService,
 		V2Auth:             v2Auth,
 		V2Login:            v2Login,
+		V2OATool:           v2OATool,
 	}
 	httpServerLogConfig := bootstrap.HTTPLog
 	httpServer, cleanup2 := server.NewHttpServer(app, http, logger, tracerProvider, routerDefines, httpServerLogConfig)

@@ -17,6 +17,7 @@ var ProviderSet = wire.NewSet(
 	v2.NewEmailMobileResolver,
 	wire.Struct(new(v2.Auth), "*"),
 	wire.Struct(new(v2.Login), "*"),
+	wire.Struct(new(v2.OATool), "*"),
 	wire.Struct(new(RouterDefines), "*"),
 	wire.Bind(new(v2.LoginContextBuilder), new(*v1.Account)),
 	// NewApp,

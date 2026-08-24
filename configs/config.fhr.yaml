@@ -1,7 +1,7 @@
 app:
-  env: &appEnv fhr
+  env: &appEnv dev
 http:
-  address: 0.0.0.0:8180
+  address: 0.0.0.0:8000
   timeout: 30s
 params:
   userCenterSvcAddr: usercenter-svc.grpc-office.pinguo.cn:32412

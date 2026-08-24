@@ -27,6 +27,7 @@ type RouterDefines struct {
 	SSE                *v1app.SSEService
 	V2Auth             *v2app.Auth
 	V2Login            *v2app.Login
+	V2OATool           *v2app.OATool
 }
 
 func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
@@ -45,4 +46,5 @@ func (rd *RouterDefines) RouteRegister(r *khttp.Router) {
 	v2 := r.Group("/v2", server.GRPCCommonParams)
 	rd.V2Auth.Routes(v2.Group("/auth"))
 	rd.V2Login.Routes(v2.Group("/login"))
+	rd.V2OATool.Routes(v2.Group("/oatool"))
 }

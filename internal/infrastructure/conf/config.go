@@ -9,7 +9,7 @@ import (
 	"github.com/pinguo-icc/kratos-library/v2/trace"
 )
 
-const AppEnv = "prod"
+const AppEnv = "dev"
 const Scope = "smartPhotoStudio"
 
 type SupportScopeEnvs struct {
