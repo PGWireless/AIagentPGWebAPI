@@ -15,6 +15,30 @@ oaLogin:
       mobile: "18008008005"
     - email: fenghaoran@camera360.com
       mobile: "18048530227"
+    - email: huangchao@camera360.com
+      mobile: "13551172686"
+    - email: caojin@camera360.com
+      mobile: "15982131516"
+    - email: chenjunji@camera360.com
+      mobile: "13678083997"
+    - email: huangliang@camera360.com
+      mobile: "13281227513"
+    - email: huxiaohe@camera360.com
+      mobile: "13890725525"
+    - email: lishubo@camera360.com
+      mobile: "17780584348"
+    - email: quanxin@camera360.com
+      mobile: "13881904039"
+    - email: tanqiaoyu@camera360.com
+      mobile: "18801730368"
+    - email: tanshuang@camera360.com
+      mobile: "18380447855"
+    - email: wuxia@camera360.com
+      mobile: "13882239684"
+    - email: zhangjingqi@camera360.com
+      mobile: "13281105838"
+    - email: zhujiqiang@camera360.com
+      mobile: "17208268556"
 trace:
   jaeger:
     endpoint: http://192.168.1.233:31358/api/traces
