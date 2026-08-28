@@ -27,14 +27,14 @@ func (o *OATool) List(ctx Context) (any, error) {
 	return OAToolListResponse{Tools: []OAToolItem{
 		{
 			ID:      "tool-1",
-			Name:    "AI 管理",
-			IconURL: "https://example.com/icon.png",
+			Name:    "AI-API Key 管理",
+			IconURL: "https://oa-ai.pinguo.cn/logo.png",
 			URL:     "https://oa-ai.pinguo.cn",
 		},
 		{
 			ID:      "tool-2",
-			Name:    "图灵精修",
-			IconURL: "https://example.com/icon.png",
+			Name:    "图灵精修-ERP管理后台",
+			IconURL: "https://turing-scrm.pinguo.cn/logo.webp",
 			URL:     "https://turing-scrm.pinguo.cn",
 		},
 		{
